@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { EDIT_TASK_LENGTH_ERROR } from "@/lib/constants";
+import { TASK_LENGTH_ERROR } from "@/lib/constants";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,7 +47,7 @@ export async function parseTodoTextBody(
   if (options?.maxLength !== undefined && trimmed.length > options.maxLength) {
     return {
       errorResponse: NextResponse.json(
-        { error: EDIT_TASK_LENGTH_ERROR },
+        { error: TASK_LENGTH_ERROR },
         { status: 400 }
       ),
     };

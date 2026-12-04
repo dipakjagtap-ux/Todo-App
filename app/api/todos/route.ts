@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { MAX_TASK_LENGTH } from "@/lib/constants";
 import { createTodo, listTodos } from "@/lib/db";
 import { parseTodoTextBody } from "@/lib/todoValidation";
 
@@ -16,7 +17,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const parsed = await parseTodoTextBody(request);
+  const parsed = await parseTodoTextBody(request, {
+    maxLength: MAX_TASK_LENGTH,
+  });
   if ("errorResponse" in parsed) {
     return parsed.errorResponse;
   }
