@@ -88,22 +88,3 @@ export async function createTodo(rawText: string): Promise<Todo> {
   );
   return mapTodoRow(result.rows[0]);
 }
-
-export async function updateTodo(
-  id: string,
-  rawText: string
-): Promise<Todo | null> {
-  const text = normalizeAndValidateTodoText(rawText);
-
-  await ensureTodosTable();
-  const result = await getPool().query<TodoRow>(
-    "UPDATE todos SET text = $1 WHERE id = $2 RETURNING id, text, created_at",
-    [text, id]
-  );
-
-  if (result.rows.length === 0) {
-    return null;
-  }
-
-  return mapTodoRow(result.rows[0]);
-}

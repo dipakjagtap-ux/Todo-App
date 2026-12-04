@@ -49,32 +49,6 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     setTodos((prev) => [...prev, createdTodo]);
   };
 
-  const handleUpdateTodo = async (id: string, text: string) => {
-    setError(null);
-
-    const response = await fetch(`/api/todos/${id}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ text }),
-    });
-
-    if (!response.ok) {
-      const message = await readErrorMessage(
-        response,
-        "Failed to update task."
-      );
-      setError(message);
-      throw new Error(message);
-    }
-
-    const updatedTodo = (await response.json()) as Todo;
-    setTodos((prev) =>
-      prev.map((todo) => (todo.id === updatedTodo.id ? updatedTodo : todo))
-    );
-  };
-
   const taskLabel = todos.length === 1 ? "task" : "tasks";
 
   return (
@@ -106,7 +80,7 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
             {error}
           </p>
         ) : null}
-        <TodoList todos={todos} onUpdateTodo={handleUpdateTodo} />
+        <TodoList todos={todos} />
       </div>
     </section>
   );
