@@ -1,6 +1,10 @@
 "use client";
 
 import { FormEvent, KeyboardEvent, useState } from "react";
+import {
+  EDIT_TASK_LENGTH_ERROR,
+  MAX_EDIT_TASK_LENGTH,
+} from "@/lib/constants";
 import type { Todo } from "@/types/todo";
 
 interface TodoListProps {
@@ -17,6 +21,10 @@ function TodoItemRow({ todo, onUpdateTodo }: TodoItemRowProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(todo.text);
   const [isSaving, setIsSaving] = useState(false);
+
+  const trimmedDraft = draft.trim();
+  const validationError =
+    trimmedDraft.length > MAX_EDIT_TASK_LENGTH ? EDIT_TASK_LENGTH_ERROR : null;
 
   const startEditing = () => {
     setDraft(todo.text);
@@ -40,19 +48,18 @@ function TodoItemRow({ todo, onUpdateTodo }: TodoItemRowProps) {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmed = draft.trim();
-    if (!trimmed || isSaving) {
+    if (!trimmedDraft || trimmedDraft.length > MAX_EDIT_TASK_LENGTH || isSaving) {
       return;
     }
 
-    if (trimmed === todo.text) {
+    if (trimmedDraft === todo.text) {
       setIsEditing(false);
       return;
     }
 
     setIsSaving(true);
     try {
-      await onUpdateTodo(todo.id, trimmed);
+      await onUpdateTodo(todo.id, trimmedDraft);
       setIsEditing(false);
     } catch {
       // Keep edit mode open so user can retry or cancel
@@ -62,45 +69,62 @@ function TodoItemRow({ todo, onUpdateTodo }: TodoItemRowProps) {
   };
 
   if (isEditing) {
+    const errorId = `edit-todo-error-${todo.id}`;
+
     return (
       <li
         data-testid="todo-item"
         className="px-4 py-3 text-sm text-slate-800 dark:text-slate-200"
       >
-        <form
-          onSubmit={handleSubmit}
-          className="flex flex-col gap-2 sm:flex-row sm:items-center"
-        >
-          <input
-            type="text"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={handleKeyDown}
-            disabled={isSaving}
-            autoFocus
-            aria-label="Edit task"
-            data-testid="edit-todo-input"
-            className="min-w-0 flex-1 rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-sm text-slate-900 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:opacity-60 dark:border-indigo-500/50 dark:bg-slate-800 dark:text-slate-100"
-          />
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="submit"
+        <form onSubmit={handleSubmit}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              type="text"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={handleKeyDown}
               disabled={isSaving}
-              data-testid="save-todo-button"
-              className="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
-            >
-              {isSaving ? "Saving..." : "Save"}
-            </button>
-            <button
-              type="button"
-              onClick={cancelEditing}
-              disabled={isSaving}
-              data-testid="cancel-edit-button"
-              className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-            >
-              Cancel
-            </button>
+              autoFocus
+              aria-label="Edit task"
+              aria-invalid={Boolean(validationError)}
+              aria-describedby={validationError ? errorId : undefined}
+              data-testid="edit-todo-input"
+              className={`min-w-0 flex-1 rounded-lg border bg-white px-3 py-1.5 text-sm text-slate-900 transition focus:outline-none focus:ring-2 disabled:opacity-60 dark:bg-slate-800 dark:text-slate-100 ${
+                validationError
+                  ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/30 dark:border-rose-500/70"
+                  : "border-indigo-300 focus:border-indigo-500 focus:ring-indigo-500/30 dark:border-indigo-500/50"
+              }`}
+            />
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="submit"
+                disabled={isSaving}
+                data-testid="save-todo-button"
+                className="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+              >
+                {isSaving ? "Saving..." : "Save"}
+              </button>
+              <button
+                type="button"
+                onClick={cancelEditing}
+                disabled={isSaving}
+                data-testid="cancel-edit-button"
+                className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
+          {validationError ? (
+            <p
+              id={errorId}
+              role="alert"
+              data-testid="edit-todo-error"
+              className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
+            >
+              {validationError}
+            </p>
+          ) : null}
         </form>
       </li>
     );
