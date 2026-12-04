@@ -1,4 +1,8 @@
 import { Pool } from "pg";
+import {
+  EDIT_TASK_LENGTH_ERROR,
+  MAX_EDIT_TASK_LENGTH,
+} from "@/lib/constants";
 import type { Todo } from "@/types/todo";
 
 interface TodoRow {
@@ -87,6 +91,9 @@ export async function updateTodo(
   const text = rawText.trim();
   if (!text) {
     throw new Error("Task text cannot be empty.");
+  }
+  if (text.length > MAX_EDIT_TASK_LENGTH) {
+    throw new Error(EDIT_TASK_LENGTH_ERROR);
   }
 
   await ensureTodosTable();

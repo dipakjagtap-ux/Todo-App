@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { MAX_EDIT_TASK_LENGTH } from "@/lib/constants";
 import { updateTodo } from "@/lib/db";
 import { isValidUuid, parseTodoTextBody } from "@/lib/todoValidation";
 
@@ -13,7 +14,9 @@ export async function PATCH(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Invalid task ID." }, { status: 400 });
   }
 
-  const parsed = await parseTodoTextBody(request);
+  const parsed = await parseTodoTextBody(request, {
+    maxLength: MAX_EDIT_TASK_LENGTH,
+  });
   if ("errorResponse" in parsed) {
     return parsed.errorResponse;
   }
