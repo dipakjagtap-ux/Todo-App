@@ -1,69 +1,143 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useSyncExternalStore } from "react";
+import { TodoInput } from "@/components/TodoInput";
+import { TodoList } from "@/components/TodoList";
+import type { Todo } from "@/types/todo";
+
+const STORAGE_KEY = "todos";
+const STORAGE_EVENT = "todo-storage-change";
+const EMPTY_TODOS: Todo[] = [];
+
+let cachedRaw: string | null = null;
+let cachedTodos: Todo[] = EMPTY_TODOS;
+let isUsingMemoryFallback = false;
+
+function parseTodos(raw: string | null): Todo[] {
+  if (!raw) {
+    return EMPTY_TODOS;
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return EMPTY_TODOS;
+    }
+
+    return parsed.filter(
+      (item): item is Todo =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as Todo).id === "string" &&
+        typeof (item as Todo).text === "string" &&
+        typeof (item as Todo).createdAt === "number"
+    );
+  } catch {
+    return EMPTY_TODOS;
+  }
+}
+
+function getSnapshot(): Todo[] {
+  if (typeof window === "undefined") {
+    return EMPTY_TODOS;
+  }
+  if (isUsingMemoryFallback) {
+    return cachedTodos;
+  }
+
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw !== cachedRaw) {
+      cachedRaw = raw;
+      cachedTodos = parseTodos(raw);
+    }
+    return cachedTodos;
+  } catch {
+    return cachedTodos;
+  }
+}
+
+function getServerSnapshot(): Todo[] {
+  return EMPTY_TODOS;
+}
+
+function subscribe(onStoreChange: () => void): () => void {
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === STORAGE_KEY) {
+      onStoreChange();
+    }
+  };
+
+  window.addEventListener("storage", handleStorage);
+  window.addEventListener(STORAGE_EVENT, onStoreChange);
+
+  return () => {
+    window.removeEventListener("storage", handleStorage);
+    window.removeEventListener(STORAGE_EVENT, onStoreChange);
+  };
+}
+
+function saveTodos(nextTodos: Todo[]): void {
+  const serialized = JSON.stringify(nextTodos);
+  cachedRaw = serialized;
+  cachedTodos = nextTodos;
+
+  try {
+    window.localStorage.setItem(STORAGE_KEY, serialized);
+  } catch {
+    isUsingMemoryFallback = true;
+  }
+
+  window.dispatchEvent(new Event(STORAGE_EVENT));
+}
+
+function createTodoId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export default function HomePage() {
+  const todos = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+
+  const handleAddTodo = (text: string) => {
+    const newTodo: Todo = {
+      id: createTodoId(),
+      text,
+      createdAt: Date.now(),
+    };
+
+    saveTodos([...todos, newTodo]);
+  };
+
+  const taskLabel = todos.length === 1 ? "task" : "tasks";
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-8 text-slate-900 dark:bg-slate-950 dark:text-slate-100 sm:px-6">
+      <section className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-lg shadow-slate-200/60 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none sm:p-7">
+        <header className="mb-6 flex items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">
+              To-Do List
+            </h1>
+            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+              Capture your tasks for today
+            </p>
+          </div>
+          <span
+            data-testid="todo-count"
+            className="shrink-0 rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-600/15 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-400/20"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            {todos.length} {taskLabel}
+          </span>
+        </header>
+
+        <div className="space-y-5">
+          <TodoInput onAddTodo={handleAddTodo} />
+          <TodoList todos={todos} />
         </div>
-      </main>
-    </div>
+      </section>
+    </main>
   );
 }
