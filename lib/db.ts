@@ -1,8 +1,5 @@
 import { Pool } from "pg";
-import {
-  EDIT_TASK_LENGTH_ERROR,
-  MAX_EDIT_TASK_LENGTH,
-} from "@/lib/constants";
+import { MAX_TASK_LENGTH, TASK_LENGTH_ERROR } from "@/lib/constants";
 import type { Todo } from "@/types/todo";
 
 interface TodoRow {
@@ -70,11 +67,19 @@ export async function listTodos(): Promise<Todo[]> {
   return result.rows.map(mapTodoRow);
 }
 
-export async function createTodo(rawText: string): Promise<Todo> {
+function normalizeAndValidateTodoText(rawText: string): string {
   const text = rawText.trim();
   if (!text) {
     throw new Error("Task text cannot be empty.");
   }
+  if (text.length > MAX_TASK_LENGTH) {
+    throw new Error(TASK_LENGTH_ERROR);
+  }
+  return text;
+}
+
+export async function createTodo(rawText: string): Promise<Todo> {
+  const text = normalizeAndValidateTodoText(rawText);
 
   await ensureTodosTable();
   const result = await getPool().query<TodoRow>(
@@ -88,13 +93,7 @@ export async function updateTodo(
   id: string,
   rawText: string
 ): Promise<Todo | null> {
-  const text = rawText.trim();
-  if (!text) {
-    throw new Error("Task text cannot be empty.");
-  }
-  if (text.length > MAX_EDIT_TASK_LENGTH) {
-    throw new Error(EDIT_TASK_LENGTH_ERROR);
-  }
+  const text = normalizeAndValidateTodoText(rawText);
 
   await ensureTodosTable();
   const result = await getPool().query<TodoRow>(
