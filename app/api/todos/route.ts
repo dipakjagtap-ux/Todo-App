@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createTodo, listTodos } from "@/lib/db";
+import { parseTodoTextBody } from "@/lib/todoValidation";
 
 export async function GET() {
   try {
@@ -15,30 +16,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON request body." },
-      { status: 400 }
-    );
-  }
-
-  const rawText =
-    typeof body === "object" && body !== null && "text" in body
-      ? (body as { text: unknown }).text
-      : undefined;
-
-  if (typeof rawText !== "string" || rawText.trim().length === 0) {
-    return NextResponse.json(
-      { error: "Task text must be a non-empty string." },
-      { status: 400 }
-    );
+  const parsed = await parseTodoTextBody(request);
+  if ("errorResponse" in parsed) {
+    return parsed.errorResponse;
   }
 
   try {
-    const todo = await createTodo(rawText);
+    const todo = await createTodo(parsed.text);
     return NextResponse.json(todo, { status: 201 });
   } catch (error) {
     console.error("Failed to create todo:", error);

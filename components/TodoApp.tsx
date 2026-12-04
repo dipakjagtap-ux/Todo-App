@@ -9,6 +9,21 @@ interface TodoAppProps {
   initialTodos: Todo[];
 }
 
+async function readErrorMessage(
+  response: Response,
+  fallback: string
+): Promise<string> {
+  try {
+    const data = (await response.json()) as { error?: string };
+    if (data.error) {
+      return data.error;
+    }
+  } catch {
+    // Ignore JSON parse errors on error responses
+  }
+  return fallback;
+}
+
 export function TodoApp({ initialTodos }: TodoAppProps) {
   const [todos, setTodos] = useState<Todo[]>(initialTodos);
   const [error, setError] = useState<string | null>(null);
@@ -25,21 +40,39 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     });
 
     if (!response.ok) {
-      let message = "Failed to save task.";
-      try {
-        const data = (await response.json()) as { error?: string };
-        if (data.error) {
-          message = data.error;
-        }
-      } catch {
-        // Ignore JSON parse errors on error responses
-      }
+      const message = await readErrorMessage(response, "Failed to save task.");
       setError(message);
       throw new Error(message);
     }
 
     const createdTodo = (await response.json()) as Todo;
     setTodos((prev) => [...prev, createdTodo]);
+  };
+
+  const handleUpdateTodo = async (id: string, text: string) => {
+    setError(null);
+
+    const response = await fetch(`/api/todos/${id}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ text }),
+    });
+
+    if (!response.ok) {
+      const message = await readErrorMessage(
+        response,
+        "Failed to update task."
+      );
+      setError(message);
+      throw new Error(message);
+    }
+
+    const updatedTodo = (await response.json()) as Todo;
+    setTodos((prev) =>
+      prev.map((todo) => (todo.id === updatedTodo.id ? updatedTodo : todo))
+    );
   };
 
   const taskLabel = todos.length === 1 ? "task" : "tasks";
@@ -73,7 +106,7 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
             {error}
           </p>
         ) : null}
-        <TodoList todos={todos} />
+        <TodoList todos={todos} onUpdateTodo={handleUpdateTodo} />
       </div>
     </section>
   );
