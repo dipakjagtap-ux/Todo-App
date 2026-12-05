@@ -1,0 +1,45 @@
+{
+  "flow": "Authentication",
+  "id": "api-login-invalid",
+  "name": "Login with invalid credentials returns 401",
+  "steps": [
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "loginRes",
+        "with": {
+          "json": {
+            "password": "${secret:TODO_APP_PASSWORD}",
+            "username": "invalid_user_test"
+          },
+          "method": "POST",
+          "url": "/api/auth/login"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 401
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.equals",
+        "with": {
+          "actual": "${res:loginRes.bodyJson.error}",
+          "expected": "Invalid username or password."
+        }
+      }
+    }
+  ],
+  "tags": [
+    "api",
+    "auth",
+    "negative"
+  ],
+  "type": "api",
+  "priority": "high"
+}

@@ -1,0 +1,63 @@
+{
+  "flow": "Todos",
+  "id": "ui-logout-redirect-to-login",
+  "name": "Logout from Todo board redirects to login",
+  "restoreFrom": {
+    "fresh": true,
+    "setup": "auth-default"
+  },
+  "steps": [
+    {
+      "given": {
+        "op": "ui.goto",
+        "with": {
+          "url": "/"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "ui.click",
+        "with": {
+          "fallbacks": [
+            "role=button[name=\"Logout\"i]",
+            "text=\"Logout\""
+          ],
+          "fingerprint": {
+            "name": "Logout",
+            "role": "button",
+            "testId": "logout-button"
+          },
+          "selector": "[data-testid=\"logout-button\"]"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectUrl",
+        "with": {
+          "contains": "/login"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.expectVisible",
+        "with": {
+          "fingerprint": {
+            "name": "Sign In",
+            "role": "heading"
+          },
+          "selector": "role=heading[name=\"Sign In\"i]"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "ui",
+    "todos",
+    "auth"
+  ],
+  "type": "ui",
+  "priority": "medium"
+}

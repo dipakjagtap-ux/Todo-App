@@ -1,0 +1,41 @@
+{
+  "flow": "Todos",
+  "id": "api-list-todos-unauth",
+  "name": "List todos without authentication returns 401",
+  "steps": [
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "todosRes",
+        "with": {
+          "method": "GET",
+          "url": "/api/todos"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 401
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.equals",
+        "with": {
+          "actual": "${res:todosRes.bodyJson.error}",
+          "expected": "Unauthorized"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "api",
+    "todos",
+    "security"
+  ],
+  "type": "api",
+  "priority": "high"
+}

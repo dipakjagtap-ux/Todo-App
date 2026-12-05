@@ -1,0 +1,60 @@
+{
+  "id": "ui-todo-max-length-validation",
+  "name": "Todo exceeding 30 characters shows validation error in UI",
+  "type": "ui",
+  "tags": [
+    "ui",
+    "todos",
+    "validation"
+  ],
+  "flow": "Todos",
+  "restoreFrom": "auth-default",
+  "steps": [
+    {
+      "given": {
+        "op": "ui.goto",
+        "with": {
+          "url": "/"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "ui.fill",
+        "with": {
+          "value": "This task is way over thirty chars!",
+          "selector": "[data-testid=\"todo-input\"]",
+          "fallbacks": [
+            "#todo-input",
+            "role=textbox[name=\"New task\"i]"
+          ],
+          "fingerprint": {
+            "role": "textbox",
+            "name": "New task",
+            "placeholder": "Add a new task...",
+            "testId": "todo-input"
+          }
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectText",
+        "with": {
+          "selector": "[data-testid=\"todo-input-error\"]",
+          "contains": "Task cannot exceed 30 characters",
+          "fallbacks": [
+            "#todo-input-error",
+            "text=\"Task cannot exceed 30 characters\""
+          ],
+          "fingerprint": {
+            "role": "alert",
+            "testId": "todo-input-error",
+            "text": "Task cannot exceed 30 characters"
+          }
+        }
+      }
+    }
+  ],
+  "priority": "medium"
+}

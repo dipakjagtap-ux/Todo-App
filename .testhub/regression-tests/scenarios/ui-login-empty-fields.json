@@ -1,0 +1,55 @@
+{
+  "id": "ui-login-empty-fields",
+  "name": "Sign in with empty fields shows validation error in UI",
+  "type": "ui",
+  "tags": [
+    "ui",
+    "auth",
+    "validation"
+  ],
+  "flow": "Authentication",
+  "steps": [
+    {
+      "given": {
+        "op": "ui.goto",
+        "with": {
+          "url": "/login"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "ui.click",
+        "with": {
+          "selector": "[data-testid=\"login-submit\"]",
+          "fallbacks": [
+            "role=button[name=\"Sign In\"i]"
+          ],
+          "fingerprint": {
+            "role": "button",
+            "name": "Sign In",
+            "testId": "login-submit"
+          }
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectText",
+        "with": {
+          "selector": "[data-testid=\"login-error\"]",
+          "contains": "Username and password are required.",
+          "fallbacks": [
+            "text=\"Username and password are required.\""
+          ],
+          "fingerprint": {
+            "role": "alert",
+            "testId": "login-error",
+            "text": "Username and password are required."
+          }
+        }
+      }
+    }
+  ],
+  "priority": "medium"
+}

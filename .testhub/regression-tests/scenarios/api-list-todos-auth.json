@@ -1,0 +1,36 @@
+{
+  "flow": "Todos",
+  "id": "api-list-todos-auth",
+  "name": "List todos when authenticated returns 200",
+  "restoreFrom": "api-auth-default",
+  "steps": [
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "todosRes",
+        "with": {
+          "headers": {
+            "Cookie": "${res:loginRes.headers.set-cookie}"
+          },
+          "method": "GET",
+          "url": "/api/todos"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 200
+        }
+      }
+    }
+  ],
+  "tags": [
+    "api",
+    "todos",
+    "happy-path"
+  ],
+  "type": "api",
+  "priority": "high"
+}

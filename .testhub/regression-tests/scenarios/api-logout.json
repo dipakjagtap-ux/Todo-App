@@ -1,0 +1,41 @@
+{
+  "flow": "Authentication",
+  "id": "api-logout",
+  "name": "Logout clears session cookie via API",
+  "steps": [
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "logoutRes",
+        "with": {
+          "method": "POST",
+          "url": "/api/auth/logout"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 200
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.equals",
+        "with": {
+          "actual": "${res:logoutRes.bodyJson.ok}",
+          "expected": "true"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "api",
+    "auth",
+    "happy-path"
+  ],
+  "type": "api",
+  "priority": "medium"
+}

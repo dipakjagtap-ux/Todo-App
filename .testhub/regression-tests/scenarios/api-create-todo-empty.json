@@ -1,0 +1,48 @@
+{
+  "flow": "Todos",
+  "id": "api-create-todo-empty",
+  "name": "Create a todo with empty text returns 400",
+  "restoreFrom": "api-auth-default",
+  "steps": [
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "createRes",
+        "with": {
+          "headers": {
+            "Cookie": "${res:loginRes.headers.set-cookie}"
+          },
+          "json": {
+            "text": "   "
+          },
+          "method": "POST",
+          "url": "/api/todos"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 400
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.equals",
+        "with": {
+          "actual": "${res:createRes.bodyJson.error}",
+          "expected": "Task text must be a non-empty string."
+        }
+      }
+    }
+  ],
+  "tags": [
+    "api",
+    "todos",
+    "validation"
+  ],
+  "type": "api",
+  "priority": "medium"
+}

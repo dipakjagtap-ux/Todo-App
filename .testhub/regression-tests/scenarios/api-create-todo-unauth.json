@@ -1,0 +1,44 @@
+{
+  "flow": "Todos",
+  "id": "api-create-todo-unauth",
+  "name": "Create a todo without authentication returns 401",
+  "steps": [
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "createRes",
+        "with": {
+          "json": {
+            "text": "Unauthenticated task"
+          },
+          "method": "POST",
+          "url": "/api/todos"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 401
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.equals",
+        "with": {
+          "actual": "${res:createRes.bodyJson.error}",
+          "expected": "Unauthorized"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "api",
+    "todos",
+    "security"
+  ],
+  "type": "api",
+  "priority": "high"
+}

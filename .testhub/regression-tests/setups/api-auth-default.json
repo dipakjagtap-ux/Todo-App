@@ -1,0 +1,32 @@
+{
+  "exports": [
+    "loginRes"
+  ],
+  "id": "api-auth-default",
+  "name": "API signed in as the default user",
+  "steps": [
+    {
+      "given": {
+        "op": "api.request",
+        "saveAs": "loginRes",
+        "with": {
+          "json": {
+            "password": "${secret:TODO_APP_PASSWORD}",
+            "username": "${secret:TODO_APP_USERNAME}"
+          },
+          "method": "POST",
+          "url": "/api/auth/login"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 200
+        }
+      }
+    }
+  ],
+  "type": "api"
+}

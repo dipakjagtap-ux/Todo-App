@@ -1,0 +1,57 @@
+{
+  "flow": "Todos",
+  "id": "api-create-todo-valid",
+  "name": "Create a todo with valid text via API",
+  "restoreFrom": "api-auth-default",
+  "steps": [
+    {
+      "given": {
+        "op": "util.random",
+        "saveAs": "taskName",
+        "with": {
+          "generator": "firstName"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "createRes",
+        "with": {
+          "headers": {
+            "Cookie": "${res:loginRes.headers.set-cookie}"
+          },
+          "json": {
+            "text": "Task ${res:taskName}"
+          },
+          "method": "POST",
+          "url": "/api/todos"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 201
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.equals",
+        "with": {
+          "actual": "${res:createRes.bodyJson.text}",
+          "expected": "Task ${res:taskName}"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "api",
+    "todos",
+    "happy-path"
+  ],
+  "type": "api",
+  "priority": "high"
+}

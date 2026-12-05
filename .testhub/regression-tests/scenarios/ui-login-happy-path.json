@@ -1,0 +1,35 @@
+{
+  "id": "ui-login-happy-path",
+  "name": "Sign in with valid credentials through the UI",
+  "type": "ui",
+  "tags": [
+    "ui",
+    "auth",
+    "happy-path"
+  ],
+  "flow": "Authentication",
+  "restoreFrom": "auth-default",
+  "steps": [
+    {
+      "given": {
+        "op": "ui.goto",
+        "with": {
+          "url": "/"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectVisible",
+        "with": {
+          "selector": "role=heading[name=\"To-Do List\"i]",
+          "fingerprint": {
+            "role": "heading",
+            "name": "To-Do List"
+          }
+        }
+      }
+    }
+  ],
+  "priority": "medium"
+}

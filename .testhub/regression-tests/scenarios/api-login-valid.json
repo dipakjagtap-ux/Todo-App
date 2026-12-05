@@ -1,0 +1,45 @@
+{
+  "flow": "Authentication",
+  "id": "api-login-valid",
+  "name": "Login with valid credentials via API",
+  "steps": [
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "loginRes",
+        "with": {
+          "json": {
+            "password": "${secret:TODO_APP_PASSWORD}",
+            "username": "${secret:TODO_APP_USERNAME}"
+          },
+          "method": "POST",
+          "url": "/api/auth/login"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 200
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.equals",
+        "with": {
+          "actual": "${res:loginRes.bodyJson.ok}",
+          "expected": "true"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "api",
+    "auth",
+    "happy-path"
+  ],
+  "type": "api",
+  "priority": "high"
+}

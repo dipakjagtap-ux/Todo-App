@@ -1,0 +1,103 @@
+{
+  "id": "auth-default",
+  "name": "Signed in as the default user",
+  "ready": [
+    {
+      "given": {
+        "op": "ui.goto",
+        "with": {
+          "url": "/"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectVisible",
+        "with": {
+          "fingerprint": {
+            "name": "To-Do List",
+            "role": "heading"
+          },
+          "selector": "role=heading[name=\"To-Do List\"i]"
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "given": {
+        "op": "ui.goto",
+        "with": {
+          "url": "/login"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "ui.fill",
+        "with": {
+          "fallbacks": [
+            "#login-username",
+            "role=textbox[name=\"Username\"i]"
+          ],
+          "fingerprint": {
+            "name": "Username",
+            "placeholder": "Enter username",
+            "role": "textbox",
+            "testId": "login-username"
+          },
+          "selector": "[data-testid=\"login-username\"]",
+          "value": "${secret:TODO_APP_USERNAME}"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.fill",
+        "with": {
+          "fallbacks": [
+            "#login-password",
+            "role=textbox[name=\"Password\"i]"
+          ],
+          "fingerprint": {
+            "name": "Password",
+            "placeholder": "Enter password",
+            "role": "textbox",
+            "testId": "login-password"
+          },
+          "selector": "[data-testid=\"login-password\"]",
+          "value": "${secret:TODO_APP_PASSWORD}"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.click",
+        "with": {
+          "fallbacks": [
+            "role=button[name=\"Sign In\"i]"
+          ],
+          "fingerprint": {
+            "name": "Sign In",
+            "role": "button",
+            "testId": "login-submit"
+          },
+          "selector": "[data-testid=\"login-submit\"]"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectVisible",
+        "with": {
+          "fingerprint": {
+            "name": "To-Do List",
+            "role": "heading"
+          },
+          "selector": "role=heading[name=\"To-Do List\"i]"
+        }
+      }
+    }
+  ],
+  "type": "ui"
+}

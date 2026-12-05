@@ -1,0 +1,42 @@
+{
+  "flow": "Authentication",
+  "id": "ui-unauthenticated-redirect-to-login",
+  "name": "Unauthenticated visit to home page redirects to login",
+  "steps": [
+    {
+      "given": {
+        "op": "ui.goto",
+        "with": {
+          "url": "/"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectUrl",
+        "with": {
+          "contains": "/login"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.expectVisible",
+        "with": {
+          "fingerprint": {
+            "name": "Sign In",
+            "role": "heading"
+          },
+          "selector": "role=heading[name=\"Sign In\"i]"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "ui",
+    "auth",
+    "security"
+  ],
+  "type": "ui",
+  "priority": "high"
+}

@@ -1,0 +1,76 @@
+{
+  "flow": "Todos",
+  "id": "ui-add-todo",
+  "name": "Add a new todo item through the UI",
+  "restoreFrom": "auth-default",
+  "steps": [
+    {
+      "given": {
+        "op": "ui.goto",
+        "with": {
+          "url": "/"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "util.random",
+        "saveAs": "taskName",
+        "with": {
+          "generator": "firstName"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "ui.fill",
+        "with": {
+          "fallbacks": [
+            "#todo-input",
+            "role=textbox[name=\"New task\"i]"
+          ],
+          "fingerprint": {
+            "name": "New task",
+            "placeholder": "Add a new task...",
+            "role": "textbox",
+            "testId": "todo-input"
+          },
+          "selector": "[data-testid=\"todo-input\"]",
+          "value": "Task ${res:taskName}"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.click",
+        "with": {
+          "fallbacks": [
+            "role=button[name=\"Add\"i]",
+            "text=\"Add\""
+          ],
+          "fingerprint": {
+            "name": "Add",
+            "role": "button",
+            "testId": "add-todo-button"
+          },
+          "selector": "[data-testid=\"add-todo-button\"]"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectVisible",
+        "with": {
+          "selector": "text=Task ${res:taskName}"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "ui",
+    "todos",
+    "happy-path"
+  ],
+  "type": "ui",
+  "priority": "high"
+}
