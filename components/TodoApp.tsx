@@ -48,11 +48,11 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     return (await response.json()) as Todo;
   };
 
-  const handleAddTodo = async (text: string) => {
+  const handleAddTodo = async (text: string, dueDate: string | null) => {
     const createdTodo = await requestTodoMutation(
       "/api/todos",
       "POST",
-      { text },
+      { text, dueDate },
       "Failed to save task."
     );
     setTodos((prev) => [...prev, createdTodo]);
@@ -104,7 +104,7 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
   const taskLabel = todos.length === 1 ? "task" : "tasks";
 
   return (
-    <section className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-lg shadow-slate-200/60 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none sm:p-7">
+    <section className="w-full max-w-lg rounded-2xl border border-slate-200/80 bg-white p-6 shadow-lg shadow-slate-200/60 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none sm:p-7">
       <header className="mb-6 flex items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">

@@ -33,6 +33,25 @@ const PRIORITY_STYLES: Record<
   },
 };
 
+function CalendarIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-3.5 w-3.5 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5"
+      />
+    </svg>
+  );
+}
+
 interface TodoItemRowProps {
   todo: Todo;
   onUpdatePriority: (id: string, priority: TodoPriority) => Promise<void>;
@@ -68,13 +87,24 @@ function TodoItemRow({ todo, onUpdatePriority }: TodoItemRowProps) {
           aria-hidden="true"
           className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${styles.dot}`}
         />
-        <span
-          className={`min-w-0 flex-1 break-words leading-relaxed ${
-            todo.priority === "High" ? "font-medium" : ""
-          }`}
-        >
-          {todo.text}
-        </span>
+        <div className="min-w-0 flex-1">
+          <span
+            className={`block break-words leading-relaxed ${
+              todo.priority === "High" ? "font-medium" : ""
+            }`}
+          >
+            {todo.text}
+          </span>
+          {todo.dueDate ? (
+            <span
+              data-testid="todo-due-date"
+              className="mt-1 inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600 ring-1 ring-inset ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700"
+            >
+              <CalendarIcon />
+              {todo.dueDate}
+            </span>
+          ) : null}
+        </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-2">

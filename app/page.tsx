@@ -18,7 +18,7 @@ function TodoBoardSkeleton() {
     <section
       aria-busy="true"
       aria-label="Loading tasks"
-      className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-lg shadow-slate-200/60 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none sm:p-7"
+      className="w-full max-w-lg rounded-2xl border border-slate-200/80 bg-white p-6 shadow-lg shadow-slate-200/60 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none sm:p-7"
     >
       <div className="mb-6 flex items-center justify-between gap-4">
         <div className="space-y-2">
