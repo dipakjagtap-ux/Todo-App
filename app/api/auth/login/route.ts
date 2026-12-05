@@ -1,11 +1,29 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import {
+  ATTEMPTS_COOKIE_NAME,
+  checkAttemptLockout,
   createSessionToken,
+  getAttemptsCookieOptions,
   getSessionCookieOptions,
+  INVALID_CREDENTIALS_ERROR,
+  recordFailedLoginAttempt,
+  resetLoginAttempts,
+  TOO_MANY_ATTEMPTS_ERROR,
   verifyCredentials,
 } from "@/lib/auth";
 
 export async function POST(request: Request) {
+  const cookieStore = await cookies();
+  const attemptToken = cookieStore.get(ATTEMPTS_COOKIE_NAME)?.value;
+
+  if (checkAttemptLockout(attemptToken)) {
+    return NextResponse.json(
+      { error: TOO_MANY_ATTEMPTS_ERROR, locked: true },
+      { status: 429 }
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -38,17 +56,31 @@ export async function POST(request: Request) {
   }
 
   if (!verifyCredentials(username, password)) {
-    return NextResponse.json(
-      { error: "Invalid username or password." },
+    const { attemptToken: nextAttemptToken, locked } =
+      recordFailedLoginAttempt(attemptToken);
+
+    const response = NextResponse.json(
+      { error: INVALID_CREDENTIALS_ERROR, locked },
       { status: 401 }
     );
+    response.cookies.set({
+      ...getAttemptsCookieOptions(request),
+      value: nextAttemptToken,
+    });
+    return response;
   }
 
+  resetLoginAttempts(attemptToken);
   const token = createSessionToken(username.trim());
   const response = NextResponse.json({ ok: true }, { status: 200 });
   response.cookies.set({
     ...getSessionCookieOptions(request),
     value: token,
+  });
+  response.cookies.set({
+    ...getAttemptsCookieOptions(request),
+    value: "",
+    maxAge: 0,
   });
 
   return response;
