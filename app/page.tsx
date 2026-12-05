@@ -1,10 +1,14 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import { TodoApp } from "@/components/TodoApp";
+import { isAuthenticated } from "@/lib/auth";
 import { listTodos } from "@/lib/db";
 
 async function TodoBoard() {
-  await connection();
+  if (!(await isAuthenticated())) {
+    redirect("/login");
+  }
+
   const initialTodos = await listTodos();
   return <TodoApp initialTodos={initialTodos} />;
 }

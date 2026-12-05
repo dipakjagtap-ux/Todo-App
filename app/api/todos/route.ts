@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
+import { isAuthenticated } from "@/lib/auth";
 import { MAX_TASK_LENGTH } from "@/lib/constants";
 import { createTodo, listTodos } from "@/lib/db";
 import { parseTodoTextBody } from "@/lib/todoValidation";
 
 export async function GET() {
+  if (!(await isAuthenticated())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
     const todos = await listTodos();
     return NextResponse.json(todos, { status: 200 });
@@ -17,6 +22,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!(await isAuthenticated())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const parsed = await parseTodoTextBody(request, {
     maxLength: MAX_TASK_LENGTH,
   });
