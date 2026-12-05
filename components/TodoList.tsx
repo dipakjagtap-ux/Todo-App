@@ -1,110 +1,109 @@
 "use client";
 
 import { useState } from "react";
-import type { Todo } from "@/types/todo";
+import { TODO_PRIORITIES } from "@/lib/constants";
+import type { Todo, TodoPriority } from "@/types/todo";
 
 interface TodoListProps {
   todos: Todo[];
-  onToggleImportant: (id: string, important: boolean) => Promise<void>;
+  onUpdatePriority: (id: string, priority: TodoPriority) => Promise<void>;
 }
 
-interface StarIconProps {
-  filled: boolean;
-}
-
-function StarIcon({ filled }: StarIconProps) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="h-4 w-4"
-      fill={filled ? "currentColor" : "none"}
-      stroke="currentColor"
-      strokeWidth={1.8}
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z"
-      />
-    </svg>
-  );
-}
+const PRIORITY_STYLES: Record<
+  TodoPriority,
+  { badge: string; dot: string; row: string }
+> = {
+  Low: {
+    badge:
+      "bg-slate-100 text-slate-700 ring-slate-300/60 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700",
+    dot: "bg-slate-400 dark:bg-slate-500",
+    row: "text-slate-800 hover:bg-white dark:text-slate-200 dark:hover:bg-slate-800/60",
+  },
+  Medium: {
+    badge:
+      "bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20",
+    dot: "bg-indigo-500 dark:bg-indigo-400",
+    row: "text-slate-800 hover:bg-white dark:text-slate-200 dark:hover:bg-slate-800/60",
+  },
+  High: {
+    badge:
+      "bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/20",
+    dot: "bg-rose-500 dark:bg-rose-400",
+    row: "bg-rose-50/40 text-slate-900 hover:bg-rose-50/70 dark:bg-rose-500/5 dark:text-rose-50 dark:hover:bg-rose-500/10",
+  },
+};
 
 interface TodoItemRowProps {
   todo: Todo;
-  onToggleImportant: (id: string, important: boolean) => Promise<void>;
+  onUpdatePriority: (id: string, priority: TodoPriority) => Promise<void>;
 }
 
-function TodoItemRow({ todo, onToggleImportant }: TodoItemRowProps) {
-  const [isToggling, setIsToggling] = useState(false);
+function TodoItemRow({ todo, onUpdatePriority }: TodoItemRowProps) {
+  const [isUpdating, setIsUpdating] = useState(false);
+  const styles = PRIORITY_STYLES[todo.priority];
 
-  const handleToggle = async () => {
-    if (isToggling) {
+  const handleChange = async (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const nextPriority = event.target.value as TodoPriority;
+    if (isUpdating || nextPriority === todo.priority) {
       return;
     }
 
-    setIsToggling(true);
+    setIsUpdating(true);
     try {
-      await onToggleImportant(todo.id, !todo.important);
+      await onUpdatePriority(todo.id, nextPriority);
     } catch {
-      // Error banner is handled by TodoApp
+      // Error banner and state rollback are handled by TodoApp
     } finally {
-      setIsToggling(false);
+      setIsUpdating(false);
     }
   };
 
   return (
     <li
       data-testid="todo-item"
-      data-important={todo.important ? "true" : "false"}
-      className={`flex items-start justify-between gap-3 px-4 py-3 text-sm transition-colors ${
-        todo.important
-          ? "bg-amber-50/80 text-slate-900 hover:bg-amber-50 dark:bg-amber-500/10 dark:text-amber-50 dark:hover:bg-amber-500/15"
-          : "text-slate-800 hover:bg-white dark:text-slate-200 dark:hover:bg-slate-800/60"
-      }`}
+      className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition-colors ${styles.row}`}
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <span
           aria-hidden="true"
-          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-            todo.important
-              ? "bg-amber-500 dark:bg-amber-400"
-              : "bg-indigo-500 dark:bg-indigo-400"
-          }`}
+          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${styles.dot}`}
         />
         <span
           className={`min-w-0 flex-1 break-words leading-relaxed ${
-            todo.important ? "font-medium" : ""
+            todo.priority === "High" ? "font-medium" : ""
           }`}
         >
           {todo.text}
         </span>
       </div>
-      <button
-        type="button"
-        onClick={handleToggle}
-        disabled={isToggling}
-        aria-pressed={todo.important}
-        aria-label={
-          todo.important
-            ? `Unmark "${todo.text}" as important`
-            : `Mark "${todo.text}" as important`
-        }
-        data-testid="toggle-important-btn"
-        className={`shrink-0 rounded-lg p-1.5 transition focus:outline-none focus:ring-2 focus:ring-amber-400/50 disabled:cursor-not-allowed disabled:opacity-60 ${
-          todo.important
-            ? "text-amber-500 hover:bg-amber-100/80 dark:text-amber-400 dark:hover:bg-amber-500/20"
-            : "text-slate-400 hover:bg-slate-100 hover:text-amber-500 dark:text-slate-500 dark:hover:bg-slate-700/70 dark:hover:text-amber-400"
-        }`}
-      >
-        <StarIcon filled={todo.important} />
-      </button>
+
+      <div className="flex shrink-0 items-center gap-2">
+        <span
+          data-priority={todo.priority}
+          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${styles.badge}`}
+        >
+          {todo.priority}
+        </span>
+        <select
+          value={todo.priority}
+          onChange={handleChange}
+          disabled={isUpdating}
+          aria-label={`Priority for "${todo.text}"`}
+          data-testid="priority-select"
+          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+        >
+          {TODO_PRIORITIES.map((priority) => (
+            <option key={priority} value={priority}>
+              {priority}
+            </option>
+          ))}
+        </select>
+      </div>
     </li>
   );
 }
 
-export function TodoList({ todos, onToggleImportant }: TodoListProps) {
+export function TodoList({ todos, onUpdatePriority }: TodoListProps) {
   return (
     <ul
       data-testid="todo-list"
@@ -120,7 +119,7 @@ export function TodoList({ todos, onToggleImportant }: TodoListProps) {
           <TodoItemRow
             key={todo.id}
             todo={todo}
-            onToggleImportant={onToggleImportant}
+            onUpdatePriority={onUpdatePriority}
           />
         ))
       )}

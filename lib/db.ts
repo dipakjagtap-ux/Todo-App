@@ -1,11 +1,15 @@
 import { Pool } from "pg";
-import { MAX_TASK_LENGTH, TASK_LENGTH_ERROR } from "@/lib/constants";
-import type { Todo } from "@/types/todo";
+import {
+  DEFAULT_TODO_PRIORITY,
+  MAX_TASK_LENGTH,
+  TASK_LENGTH_ERROR,
+} from "@/lib/constants";
+import type { Todo, TodoPriority } from "@/types/todo";
 
 interface TodoRow {
   id: string;
   text: string;
-  important: boolean;
+  priority: TodoPriority;
   created_at: Date;
 }
 
@@ -40,11 +44,30 @@ async function ensureTodosTable(): Promise<void> {
         CREATE TABLE IF NOT EXISTS todos (
           id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
           text TEXT NOT NULL CHECK (char_length(btrim(text)) > 0),
-          important BOOLEAN NOT NULL DEFAULT FALSE,
+          priority TEXT NOT NULL DEFAULT 'Medium'
+            CONSTRAINT todos_priority_check CHECK (priority IN ('Low', 'Medium', 'High')),
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         ALTER TABLE todos
-          ADD COLUMN IF NOT EXISTS important BOOLEAN NOT NULL DEFAULT FALSE;
+          ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'Medium';
+        DO $$
+        BEGIN
+          IF NOT EXISTS (
+            SELECT 1 FROM pg_constraint WHERE conname = 'todos_priority_check'
+          ) THEN
+            ALTER TABLE todos
+              ADD CONSTRAINT todos_priority_check CHECK (priority IN ('Low', 'Medium', 'High'));
+          END IF;
+          IF EXISTS (
+            SELECT 1
+            FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'todos' AND column_name = 'important'
+          ) THEN
+            UPDATE todos SET priority = 'High' WHERE important = TRUE;
+            ALTER TABLE todos DROP COLUMN important;
+          END IF;
+        END
+        $$;
       `)
       .then(() => undefined)
       .catch((error) => {
@@ -59,7 +82,7 @@ function mapTodoRow(row: TodoRow): Todo {
   return {
     id: row.id,
     text: row.text,
-    important: row.important,
+    priority: row.priority,
     createdAt: row.created_at.getTime(),
   };
 }
@@ -67,7 +90,7 @@ function mapTodoRow(row: TodoRow): Todo {
 export async function listTodos(): Promise<Todo[]> {
   await ensureTodosTable();
   const result = await getPool().query<TodoRow>(
-    "SELECT id, text, important, created_at FROM todos ORDER BY created_at ASC, id ASC"
+    "SELECT id, text, priority, created_at FROM todos ORDER BY created_at ASC, id ASC"
   );
   return result.rows.map(mapTodoRow);
 }
@@ -85,26 +108,26 @@ function normalizeAndValidateTodoText(rawText: string): string {
 
 export async function createTodo(
   rawText: string,
-  important = false
+  priority: TodoPriority = DEFAULT_TODO_PRIORITY
 ): Promise<Todo> {
   const text = normalizeAndValidateTodoText(rawText);
 
   await ensureTodosTable();
   const result = await getPool().query<TodoRow>(
-    "INSERT INTO todos (text, important) VALUES ($1, $2) RETURNING id, text, important, created_at",
-    [text, important]
+    "INSERT INTO todos (text, priority) VALUES ($1, $2) RETURNING id, text, priority, created_at",
+    [text, priority]
   );
   return mapTodoRow(result.rows[0]);
 }
 
-export async function updateTodoImportant(
+export async function updateTodoPriority(
   id: string,
-  important: boolean
+  priority: TodoPriority
 ): Promise<Todo | null> {
   await ensureTodosTable();
   const result = await getPool().query<TodoRow>(
-    "UPDATE todos SET important = $1 WHERE id = $2 RETURNING id, text, important, created_at",
-    [important, id]
+    "UPDATE todos SET priority = $1 WHERE id = $2 RETURNING id, text, priority, created_at",
+    [priority, id]
   );
 
   if (result.rows.length === 0) {

@@ -1,11 +1,23 @@
 import { NextResponse } from "next/server";
-import { TASK_LENGTH_ERROR } from "@/lib/constants";
+import {
+  DEFAULT_TODO_PRIORITY,
+  TASK_LENGTH_ERROR,
+  TODO_PRIORITIES,
+} from "@/lib/constants";
+import type { TodoPriority } from "@/types/todo";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isValidUuid(value: string): boolean {
   return UUID_REGEX.test(value);
+}
+
+export function isValidTodoPriority(value: unknown): value is TodoPriority {
+  return (
+    typeof value === "string" &&
+    (TODO_PRIORITIES as readonly string[]).includes(value)
+  );
 }
 
 async function parseJsonObject(
@@ -45,14 +57,14 @@ export async function parseCreateTodoBody(
   request: Request,
   options?: ParseCreateTodoOptions
 ): Promise<
-  { text: string; important: boolean } | { errorResponse: NextResponse }
+  { text: string; priority: TodoPriority } | { errorResponse: NextResponse }
 > {
   const parsed = await parseJsonObject(request);
   if ("errorResponse" in parsed) {
     return parsed;
   }
 
-  const { text: rawText, important: rawImportant } = parsed.data;
+  const { text: rawText, priority: rawPriority } = parsed.data;
 
   if (typeof rawText !== "string" || rawText.trim().length === 0) {
     return {
@@ -74,10 +86,10 @@ export async function parseCreateTodoBody(
     };
   }
 
-  if (rawImportant !== undefined && typeof rawImportant !== "boolean") {
+  if (rawPriority !== undefined && !isValidTodoPriority(rawPriority)) {
     return {
       errorResponse: NextResponse.json(
-        { error: "Field 'important' must be a boolean." },
+        { error: "Priority must be Low, Medium, or High." },
         { status: 400 }
       ),
     };
@@ -85,27 +97,28 @@ export async function parseCreateTodoBody(
 
   return {
     text: trimmed,
-    important: rawImportant ?? false,
+    priority:
+      rawPriority !== undefined ? rawPriority : DEFAULT_TODO_PRIORITY,
   };
 }
 
-export async function parseImportantBody(
+export async function parsePriorityBody(
   request: Request
-): Promise<{ important: boolean } | { errorResponse: NextResponse }> {
+): Promise<{ priority: TodoPriority } | { errorResponse: NextResponse }> {
   const parsed = await parseJsonObject(request);
   if ("errorResponse" in parsed) {
     return parsed;
   }
 
-  const { important } = parsed.data;
-  if (typeof important !== "boolean") {
+  const { priority } = parsed.data;
+  if (!isValidTodoPriority(priority)) {
     return {
       errorResponse: NextResponse.json(
-        { error: "Field 'important' must be a boolean." },
+        { error: "Priority must be Low, Medium, or High." },
         { status: 400 }
       ),
     };
   }
 
-  return { important };
+  return { priority };
 }

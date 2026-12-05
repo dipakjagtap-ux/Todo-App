@@ -1,6 +1,8 @@
+export type TodoPriority = "Low" | "Medium" | "High";
+
 export interface Todo {
   id: string;
   text: string;
-  important: boolean;
+  priority: TodoPriority;
   createdAt: number;
 }
