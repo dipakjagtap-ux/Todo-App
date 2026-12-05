@@ -4,11 +4,12 @@ import { FormEvent, useState } from "react";
 import { MAX_TASK_LENGTH, TASK_LENGTH_ERROR } from "@/lib/constants";
 
 interface TodoInputProps {
-  onAddTodo: (text: string) => Promise<void> | void;
+  onAddTodo: (text: string, dueDate: string | null) => Promise<void> | void;
 }
 
 export function TodoInput({ onAddTodo }: TodoInputProps) {
   const [value, setValue] = useState("");
+  const [dueDate, setDueDate] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const trimmed = value.trim();
@@ -23,10 +24,11 @@ export function TodoInput({ onAddTodo }: TodoInputProps) {
 
     setIsSubmitting(true);
     try {
-      await onAddTodo(trimmed);
+      await onAddTodo(trimmed, dueDate ? dueDate : null);
       setValue("");
+      setDueDate("");
     } catch {
-      // Keep the input text intact if saving fails
+      // Keep the input fields intact if saving fails
     } finally {
       setIsSubmitting(false);
     }
@@ -34,7 +36,7 @@ export function TodoInput({ onAddTodo }: TodoInputProps) {
 
   return (
     <form onSubmit={handleSubmit}>
-      <div className="flex flex-col gap-2.5 sm:flex-row">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
         <label htmlFor="todo-input" className="sr-only">
           New task
         </label>
@@ -53,6 +55,19 @@ export function TodoInput({ onAddTodo }: TodoInputProps) {
               ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/30 dark:border-rose-500/70"
               : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-500/30 dark:border-slate-700 dark:focus:border-indigo-400"
           }`}
+        />
+        <label htmlFor="todo-due-date-input" className="sr-only">
+          Due date
+        </label>
+        <input
+          id="todo-due-date-input"
+          type="date"
+          value={dueDate}
+          onChange={(event) => setDueDate(event.target.value)}
+          disabled={isSubmitting}
+          aria-label="Due date"
+          data-testid="todo-due-date-input"
+          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200 dark:focus:border-indigo-400 dark:focus:bg-slate-800 sm:w-40"
         />
         <button
           type="submit"

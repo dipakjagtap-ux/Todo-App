@@ -4,5 +4,6 @@ export interface Todo {
   id: string;
   text: string;
   priority: TodoPriority;
+  dueDate: string | null;
   createdAt: number;
 }

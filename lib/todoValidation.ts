@@ -8,6 +8,7 @@ import type { TodoPriority } from "@/types/todo";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DUE_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isValidUuid(value: string): boolean {
   return UUID_REGEX.test(value);
@@ -17,6 +18,24 @@ export function isValidTodoPriority(value: unknown): value is TodoPriority {
   return (
     typeof value === "string" &&
     (TODO_PRIORITIES as readonly string[]).includes(value)
+  );
+}
+
+function isValidDueDate(value: string): boolean {
+  if (!DUE_DATE_REGEX.test(value)) {
+    return false;
+  }
+
+  const [yearStr, monthStr, dayStr] = value.split("-");
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
   );
 }
 
@@ -57,14 +76,19 @@ export async function parseCreateTodoBody(
   request: Request,
   options?: ParseCreateTodoOptions
 ): Promise<
-  { text: string; priority: TodoPriority } | { errorResponse: NextResponse }
+  | { text: string; priority: TodoPriority; dueDate: string | null }
+  | { errorResponse: NextResponse }
 > {
   const parsed = await parseJsonObject(request);
   if ("errorResponse" in parsed) {
     return parsed;
   }
 
-  const { text: rawText, priority: rawPriority } = parsed.data;
+  const {
+    text: rawText,
+    priority: rawPriority,
+    dueDate: rawDueDate,
+  } = parsed.data;
 
   if (typeof rawText !== "string" || rawText.trim().length === 0) {
     return {
@@ -95,10 +119,24 @@ export async function parseCreateTodoBody(
     };
   }
 
+  let dueDate: string | null = null;
+  if (rawDueDate !== undefined && rawDueDate !== null && rawDueDate !== "") {
+    if (typeof rawDueDate !== "string" || !isValidDueDate(rawDueDate)) {
+      return {
+        errorResponse: NextResponse.json(
+          { error: "Due date must be a valid YYYY-MM-DD date." },
+          { status: 400 }
+        ),
+      };
+    }
+    dueDate = rawDueDate;
+  }
+
   return {
     text: trimmed,
     priority:
       rawPriority !== undefined ? rawPriority : DEFAULT_TODO_PRIORITY,
+    dueDate,
   };
 }
 
