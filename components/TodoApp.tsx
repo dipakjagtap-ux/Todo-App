@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { TodoInput } from "@/components/TodoInput";
 import { TodoList } from "@/components/TodoList";
 import { readErrorMessage } from "@/lib/http";
-import type { Todo } from "@/types/todo";
+import type { Todo, TodoPriority } from "@/types/todo";
 
 interface TodoAppProps {
   initialTodos: Todo[];
@@ -58,16 +58,32 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     setTodos((prev) => [...prev, createdTodo]);
   };
 
-  const handleToggleImportant = async (id: string, important: boolean) => {
-    const updatedTodo = await requestTodoMutation(
-      `/api/todos/${id}`,
-      "PATCH",
-      { important },
-      "Failed to update task importance."
-    );
+  const handleUpdatePriority = async (id: string, priority: TodoPriority) => {
+    const previousPriority = todos.find((todo) => todo.id === id)?.priority;
     setTodos((prev) =>
-      prev.map((todo) => (todo.id === updatedTodo.id ? updatedTodo : todo))
+      prev.map((todo) => (todo.id === id ? { ...todo, priority } : todo))
     );
+
+    try {
+      const updatedTodo = await requestTodoMutation(
+        `/api/todos/${id}`,
+        "PATCH",
+        { priority },
+        "Failed to update task priority."
+      );
+      setTodos((prev) =>
+        prev.map((todo) => (todo.id === updatedTodo.id ? updatedTodo : todo))
+      );
+    } catch (err) {
+      if (previousPriority) {
+        setTodos((prev) =>
+          prev.map((todo) =>
+            todo.id === id ? { ...todo, priority: previousPriority } : todo
+          )
+        );
+      }
+      throw err;
+    }
   };
 
   const handleLogout = async () => {
@@ -127,7 +143,7 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
             {error}
           </p>
         ) : null}
-        <TodoList todos={todos} onToggleImportant={handleToggleImportant} />
+        <TodoList todos={todos} onUpdatePriority={handleUpdatePriority} />
       </div>
     </section>
   );

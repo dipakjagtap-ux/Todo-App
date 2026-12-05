@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const todo = await createTodo(parsed.text, parsed.important);
+    const todo = await createTodo(parsed.text, parsed.priority);
     return NextResponse.json(todo, { status: 201 });
   } catch (error) {
     console.error("Failed to create todo:", error);
