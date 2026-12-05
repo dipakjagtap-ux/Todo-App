@@ -1,14 +1,18 @@
 import { NextResponse } from "next/server";
 import { TASK_LENGTH_ERROR } from "@/lib/constants";
 
-interface ParseTodoTextOptions {
-  maxLength?: number;
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidUuid(value: string): boolean {
+  return UUID_REGEX.test(value);
 }
 
-export async function parseTodoTextBody(
-  request: Request,
-  options?: ParseTodoTextOptions
-): Promise<{ text: string } | { errorResponse: NextResponse }> {
+async function parseJsonObject(
+  request: Request
+): Promise<
+  { data: Record<string, unknown> } | { errorResponse: NextResponse }
+> {
   let body: unknown;
   try {
     body = await request.json();
@@ -21,10 +25,34 @@ export async function parseTodoTextBody(
     };
   }
 
-  const rawText =
-    typeof body === "object" && body !== null && "text" in body
-      ? (body as { text: unknown }).text
-      : undefined;
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "Request body must be a JSON object." },
+        { status: 400 }
+      ),
+    };
+  }
+
+  return { data: body as Record<string, unknown> };
+}
+
+interface ParseCreateTodoOptions {
+  maxLength?: number;
+}
+
+export async function parseCreateTodoBody(
+  request: Request,
+  options?: ParseCreateTodoOptions
+): Promise<
+  { text: string; important: boolean } | { errorResponse: NextResponse }
+> {
+  const parsed = await parseJsonObject(request);
+  if ("errorResponse" in parsed) {
+    return parsed;
+  }
+
+  const { text: rawText, important: rawImportant } = parsed.data;
 
   if (typeof rawText !== "string" || rawText.trim().length === 0) {
     return {
@@ -46,5 +74,38 @@ export async function parseTodoTextBody(
     };
   }
 
-  return { text: trimmed };
+  if (rawImportant !== undefined && typeof rawImportant !== "boolean") {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "Field 'important' must be a boolean." },
+        { status: 400 }
+      ),
+    };
+  }
+
+  return {
+    text: trimmed,
+    important: rawImportant ?? false,
+  };
+}
+
+export async function parseImportantBody(
+  request: Request
+): Promise<{ important: boolean } | { errorResponse: NextResponse }> {
+  const parsed = await parseJsonObject(request);
+  if ("errorResponse" in parsed) {
+    return parsed;
+  }
+
+  const { important } = parsed.data;
+  if (typeof important !== "boolean") {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "Field 'important' must be a boolean." },
+        { status: 400 }
+      ),
+    };
+  }
+
+  return { important };
 }

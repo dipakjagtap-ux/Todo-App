@@ -5,6 +5,7 @@ import type { Todo } from "@/types/todo";
 interface TodoRow {
   id: string;
   text: string;
+  important: boolean;
   created_at: Date;
 }
 
@@ -39,8 +40,11 @@ async function ensureTodosTable(): Promise<void> {
         CREATE TABLE IF NOT EXISTS todos (
           id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
           text TEXT NOT NULL CHECK (char_length(btrim(text)) > 0),
+          important BOOLEAN NOT NULL DEFAULT FALSE,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        ALTER TABLE todos
+          ADD COLUMN IF NOT EXISTS important BOOLEAN NOT NULL DEFAULT FALSE;
       `)
       .then(() => undefined)
       .catch((error) => {
@@ -55,6 +59,7 @@ function mapTodoRow(row: TodoRow): Todo {
   return {
     id: row.id,
     text: row.text,
+    important: row.important,
     createdAt: row.created_at.getTime(),
   };
 }
@@ -62,7 +67,7 @@ function mapTodoRow(row: TodoRow): Todo {
 export async function listTodos(): Promise<Todo[]> {
   await ensureTodosTable();
   const result = await getPool().query<TodoRow>(
-    "SELECT id, text, created_at FROM todos ORDER BY created_at ASC, id ASC"
+    "SELECT id, text, important, created_at FROM todos ORDER BY created_at ASC, id ASC"
   );
   return result.rows.map(mapTodoRow);
 }
@@ -78,13 +83,33 @@ function normalizeAndValidateTodoText(rawText: string): string {
   return text;
 }
 
-export async function createTodo(rawText: string): Promise<Todo> {
+export async function createTodo(
+  rawText: string,
+  important = false
+): Promise<Todo> {
   const text = normalizeAndValidateTodoText(rawText);
 
   await ensureTodosTable();
   const result = await getPool().query<TodoRow>(
-    "INSERT INTO todos (text) VALUES ($1) RETURNING id, text, created_at",
-    [text]
+    "INSERT INTO todos (text, important) VALUES ($1, $2) RETURNING id, text, important, created_at",
+    [text, important]
   );
+  return mapTodoRow(result.rows[0]);
+}
+
+export async function updateTodoImportant(
+  id: string,
+  important: boolean
+): Promise<Todo | null> {
+  await ensureTodosTable();
+  const result = await getPool().query<TodoRow>(
+    "UPDATE todos SET important = $1 WHERE id = $2 RETURNING id, text, important, created_at",
+    [important, id]
+  );
+
+  if (result.rows.length === 0) {
+    return null;
+  }
+
   return mapTodoRow(result.rows[0]);
 }

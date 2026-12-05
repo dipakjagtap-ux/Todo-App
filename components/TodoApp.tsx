@@ -17,15 +17,20 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
   const [error, setError] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const handleAddTodo = async (text: string) => {
+  const requestTodoMutation = async (
+    url: string,
+    method: "POST" | "PATCH",
+    body: Record<string, unknown>,
+    fallbackError: string
+  ): Promise<Todo> => {
     setError(null);
 
-    const response = await fetch("/api/todos", {
-      method: "POST",
+    const response = await fetch(url, {
+      method,
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify(body),
     });
 
     if (response.status === 401) {
@@ -35,13 +40,34 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     }
 
     if (!response.ok) {
-      const message = await readErrorMessage(response, "Failed to save task.");
+      const message = await readErrorMessage(response, fallbackError);
       setError(message);
       throw new Error(message);
     }
 
-    const createdTodo = (await response.json()) as Todo;
+    return (await response.json()) as Todo;
+  };
+
+  const handleAddTodo = async (text: string) => {
+    const createdTodo = await requestTodoMutation(
+      "/api/todos",
+      "POST",
+      { text },
+      "Failed to save task."
+    );
     setTodos((prev) => [...prev, createdTodo]);
+  };
+
+  const handleToggleImportant = async (id: string, important: boolean) => {
+    const updatedTodo = await requestTodoMutation(
+      `/api/todos/${id}`,
+      "PATCH",
+      { important },
+      "Failed to update task importance."
+    );
+    setTodos((prev) =>
+      prev.map((todo) => (todo.id === updatedTodo.id ? updatedTodo : todo))
+    );
   };
 
   const handleLogout = async () => {
@@ -101,7 +127,7 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
             {error}
           </p>
         ) : null}
-        <TodoList todos={todos} />
+        <TodoList todos={todos} onToggleImportant={handleToggleImportant} />
       </div>
     </section>
   );

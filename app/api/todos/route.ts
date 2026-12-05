@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isAuthenticated } from "@/lib/auth";
 import { MAX_TASK_LENGTH } from "@/lib/constants";
 import { createTodo, listTodos } from "@/lib/db";
-import { parseTodoTextBody } from "@/lib/todoValidation";
+import { parseCreateTodoBody } from "@/lib/todoValidation";
 
 export async function GET() {
   if (!(await isAuthenticated())) {
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const parsed = await parseTodoTextBody(request, {
+  const parsed = await parseCreateTodoBody(request, {
     maxLength: MAX_TASK_LENGTH,
   });
   if ("errorResponse" in parsed) {
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const todo = await createTodo(parsed.text);
+    const todo = await createTodo(parsed.text, parsed.important);
     return NextResponse.json(todo, { status: 201 });
   } catch (error) {
     console.error("Failed to create todo:", error);
