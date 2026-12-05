@@ -9,6 +9,12 @@ interface TodoListProps {
   onUpdatePriority: (id: string, priority: TodoPriority) => Promise<void>;
 }
 
+const PRIORITY_ORDER: Record<TodoPriority, number> = {
+  High: 0,
+  Medium: 1,
+  Low: 2,
+};
+
 const PRIORITY_STYLES: Record<
   TodoPriority,
   { badge: string; dot: string; row: string }
@@ -104,18 +110,27 @@ function TodoItemRow({ todo, onUpdatePriority }: TodoItemRowProps) {
 }
 
 export function TodoList({ todos, onUpdatePriority }: TodoListProps) {
+  const sortedTodos = [...todos].sort((a, b) => {
+    const priorityDiff =
+      PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
+    if (priorityDiff !== 0) {
+      return priorityDiff;
+    }
+    return a.createdAt - b.createdAt;
+  });
+
   return (
     <ul
       data-testid="todo-list"
       aria-label="Task list"
       className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/50 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-800/30"
     >
-      {todos.length === 0 ? (
+      {sortedTodos.length === 0 ? (
         <li className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
           No tasks yet. Add one above to get started.
         </li>
       ) : (
-        todos.map((todo) => (
+        sortedTodos.map((todo) => (
           <TodoItemRow
             key={todo.id}
             todo={todo}
