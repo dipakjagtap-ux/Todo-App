@@ -1,21 +1,21 @@
 import { Pool } from "pg";
 import {
-  DEFAULT_TODO_PRIORITY,
+  DEFAULT_TODO_CATEGORY,
   MAX_TASK_LENGTH,
   TASK_LENGTH_ERROR,
 } from "@/lib/constants";
-import type { Todo, TodoPriority } from "@/types/todo";
+import type { Todo, TodoCategory } from "@/types/todo";
 
 interface TodoRow {
   id: string;
   text: string;
-  priority: TodoPriority;
+  category: TodoCategory;
   due_date: string | null;
   created_at: Date;
 }
 
 const TODO_RETURNING_COLUMNS =
-  "id, text, priority, TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date, created_at";
+  "id, text, category, TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date, created_at";
 
 const globalForPg = globalThis as typeof globalThis & {
   __pgPool?: Pool;
@@ -48,33 +48,28 @@ async function ensureTodosTable(): Promise<void> {
         CREATE TABLE IF NOT EXISTS todos (
           id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
           text TEXT NOT NULL CHECK (char_length(btrim(text)) > 0),
-          priority TEXT NOT NULL DEFAULT 'Medium'
-            CONSTRAINT todos_priority_check CHECK (priority IN ('Low', 'Medium', 'High')),
+          category TEXT NOT NULL DEFAULT 'Work'
+            CONSTRAINT todos_category_check CHECK (category IN ('Work', 'Personal', 'Shopping')),
           due_date DATE NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         ALTER TABLE todos
-          ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'Medium';
+          ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'Work';
         ALTER TABLE todos
           ADD COLUMN IF NOT EXISTS due_date DATE NULL;
         DO $$
         BEGIN
           IF NOT EXISTS (
-            SELECT 1 FROM pg_constraint WHERE conname = 'todos_priority_check'
+            SELECT 1 FROM pg_constraint WHERE conname = 'todos_category_check'
           ) THEN
             ALTER TABLE todos
-              ADD CONSTRAINT todos_priority_check CHECK (priority IN ('Low', 'Medium', 'High'));
-          END IF;
-          IF EXISTS (
-            SELECT 1
-            FROM information_schema.columns
-            WHERE table_schema = 'public' AND table_name = 'todos' AND column_name = 'important'
-          ) THEN
-            UPDATE todos SET priority = 'High' WHERE important = TRUE;
-            ALTER TABLE todos DROP COLUMN important;
+              ADD CONSTRAINT todos_category_check CHECK (category IN ('Work', 'Personal', 'Shopping'));
           END IF;
         END
         $$;
+        ALTER TABLE todos DROP CONSTRAINT IF EXISTS todos_priority_check;
+        ALTER TABLE todos DROP COLUMN IF EXISTS priority;
+        ALTER TABLE todos DROP COLUMN IF EXISTS important;
       `)
       .then(() => undefined)
       .catch((error) => {
@@ -89,7 +84,7 @@ function mapTodoRow(row: TodoRow): Todo {
   return {
     id: row.id,
     text: row.text,
-    priority: row.priority,
+    category: row.category,
     dueDate: row.due_date,
     createdAt: row.created_at.getTime(),
   };
@@ -116,32 +111,15 @@ function normalizeAndValidateTodoText(rawText: string): string {
 
 export async function createTodo(
   rawText: string,
-  priority: TodoPriority = DEFAULT_TODO_PRIORITY,
+  category: TodoCategory = DEFAULT_TODO_CATEGORY,
   dueDate: string | null = null
 ): Promise<Todo> {
   const text = normalizeAndValidateTodoText(rawText);
 
   await ensureTodosTable();
   const result = await getPool().query<TodoRow>(
-    `INSERT INTO todos (text, priority, due_date) VALUES ($1, $2, $3) RETURNING ${TODO_RETURNING_COLUMNS}`,
-    [text, priority, dueDate]
+    `INSERT INTO todos (text, category, due_date) VALUES ($1, $2, $3) RETURNING ${TODO_RETURNING_COLUMNS}`,
+    [text, category, dueDate]
   );
-  return mapTodoRow(result.rows[0]);
-}
-
-export async function updateTodoPriority(
-  id: string,
-  priority: TodoPriority
-): Promise<Todo | null> {
-  await ensureTodosTable();
-  const result = await getPool().query<TodoRow>(
-    `UPDATE todos SET priority = $1 WHERE id = $2 RETURNING ${TODO_RETURNING_COLUMNS}`,
-    [priority, id]
-  );
-
-  if (result.rows.length === 0) {
-    return null;
-  }
-
   return mapTodoRow(result.rows[0]);
 }

@@ -1,14 +1,25 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { MAX_TASK_LENGTH, TASK_LENGTH_ERROR } from "@/lib/constants";
+import {
+  DEFAULT_TODO_CATEGORY,
+  MAX_TASK_LENGTH,
+  TASK_LENGTH_ERROR,
+  TODO_CATEGORIES,
+} from "@/lib/constants";
+import type { TodoCategory } from "@/types/todo";
 
 interface TodoInputProps {
-  onAddTodo: (text: string, dueDate: string | null) => Promise<void> | void;
+  onAddTodo: (
+    text: string,
+    category: TodoCategory,
+    dueDate: string | null
+  ) => Promise<void> | void;
 }
 
 export function TodoInput({ onAddTodo }: TodoInputProps) {
   const [value, setValue] = useState("");
+  const [category, setCategory] = useState<TodoCategory>(DEFAULT_TODO_CATEGORY);
   const [dueDate, setDueDate] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -24,8 +35,9 @@ export function TodoInput({ onAddTodo }: TodoInputProps) {
 
     setIsSubmitting(true);
     try {
-      await onAddTodo(trimmed, dueDate ? dueDate : null);
+      await onAddTodo(trimmed, category, dueDate ? dueDate : null);
       setValue("");
+      setCategory(DEFAULT_TODO_CATEGORY);
       setDueDate("");
     } catch {
       // Keep the input fields intact if saving fails
@@ -48,7 +60,7 @@ export function TodoInput({ onAddTodo }: TodoInputProps) {
           placeholder="Add a new task..."
           disabled={isSubmitting}
           aria-invalid={Boolean(validationError)}
-          aria-describedby={validationError ? "todo-input-error" : undefined}
+          aria-describedby={validationError ? "todo-error" : undefined}
           data-testid="todo-input"
           className={`min-w-0 flex-1 rounded-xl border bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:bg-white focus:outline-none focus:ring-2 disabled:opacity-60 dark:bg-slate-800/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800 ${
             validationError
@@ -56,6 +68,24 @@ export function TodoInput({ onAddTodo }: TodoInputProps) {
               : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-500/30 dark:border-slate-700 dark:focus:border-indigo-400"
           }`}
         />
+        <label htmlFor="todo-category-select" className="sr-only">
+          Category
+        </label>
+        <select
+          id="todo-category-select"
+          value={category}
+          onChange={(event) => setCategory(event.target.value as TodoCategory)}
+          disabled={isSubmitting}
+          aria-label="Category"
+          data-testid="todo-category-select"
+          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200 dark:focus:border-indigo-400 dark:focus:bg-slate-800 sm:w-36"
+        >
+          {TODO_CATEGORIES.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
         <label htmlFor="todo-due-date-input" className="sr-only">
           Due date
         </label>
@@ -80,9 +110,9 @@ export function TodoInput({ onAddTodo }: TodoInputProps) {
       </div>
       {validationError ? (
         <p
-          id="todo-input-error"
+          id="todo-error"
           role="alert"
-          data-testid="todo-input-error"
+          data-testid="todo-error"
           className="mt-2 text-xs font-medium text-rose-600 dark:text-rose-400"
         >
           {validationError}

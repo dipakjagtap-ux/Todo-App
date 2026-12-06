@@ -1,23 +1,17 @@
 import { NextResponse } from "next/server";
 import {
-  DEFAULT_TODO_PRIORITY,
+  DEFAULT_TODO_CATEGORY,
   TASK_LENGTH_ERROR,
-  TODO_PRIORITIES,
+  TODO_CATEGORIES,
 } from "@/lib/constants";
-import type { TodoPriority } from "@/types/todo";
+import type { TodoCategory } from "@/types/todo";
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DUE_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
-export function isValidUuid(value: string): boolean {
-  return UUID_REGEX.test(value);
-}
-
-export function isValidTodoPriority(value: unknown): value is TodoPriority {
+export function isValidTodoCategory(value: unknown): value is TodoCategory {
   return (
     typeof value === "string" &&
-    (TODO_PRIORITIES as readonly string[]).includes(value)
+    (TODO_CATEGORIES as readonly string[]).includes(value)
   );
 }
 
@@ -76,7 +70,7 @@ export async function parseCreateTodoBody(
   request: Request,
   options?: ParseCreateTodoOptions
 ): Promise<
-  | { text: string; priority: TodoPriority; dueDate: string | null }
+  | { text: string; category: TodoCategory; dueDate: string | null }
   | { errorResponse: NextResponse }
 > {
   const parsed = await parseJsonObject(request);
@@ -86,7 +80,7 @@ export async function parseCreateTodoBody(
 
   const {
     text: rawText,
-    priority: rawPriority,
+    category: rawCategory,
     dueDate: rawDueDate,
   } = parsed.data;
 
@@ -110,10 +104,10 @@ export async function parseCreateTodoBody(
     };
   }
 
-  if (rawPriority !== undefined && !isValidTodoPriority(rawPriority)) {
+  if (rawCategory !== undefined && !isValidTodoCategory(rawCategory)) {
     return {
       errorResponse: NextResponse.json(
-        { error: "Priority must be Low, Medium, or High." },
+        { error: "Category must be Work, Personal, or Shopping." },
         { status: 400 }
       ),
     };
@@ -134,29 +128,8 @@ export async function parseCreateTodoBody(
 
   return {
     text: trimmed,
-    priority:
-      rawPriority !== undefined ? rawPriority : DEFAULT_TODO_PRIORITY,
+    category:
+      rawCategory !== undefined ? rawCategory : DEFAULT_TODO_CATEGORY,
     dueDate,
   };
-}
-
-export async function parsePriorityBody(
-  request: Request
-): Promise<{ priority: TodoPriority } | { errorResponse: NextResponse }> {
-  const parsed = await parseJsonObject(request);
-  if ("errorResponse" in parsed) {
-    return parsed;
-  }
-
-  const { priority } = parsed.data;
-  if (!isValidTodoPriority(priority)) {
-    return {
-      errorResponse: NextResponse.json(
-        { error: "Priority must be Low, Medium, or High." },
-        { status: 400 }
-      ),
-    };
-  }
-
-  return { priority };
 }

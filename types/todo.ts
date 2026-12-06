@@ -1,9 +1,9 @@
-export type TodoPriority = "Low" | "Medium" | "High";
+export type TodoCategory = "Work" | "Personal" | "Shopping";
 
 export interface Todo {
   id: string;
   text: string;
-  priority: TodoPriority;
+  category: TodoCategory;
   dueDate: string | null;
   createdAt: number;
 }

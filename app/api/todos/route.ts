@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   try {
     const todo = await createTodo(
       parsed.text,
-      parsed.priority,
+      parsed.category,
       parsed.dueDate
     );
     return NextResponse.json(todo, { status: 201 });

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { TodoInput } from "@/components/TodoInput";
 import { TodoList } from "@/components/TodoList";
 import { readErrorMessage } from "@/lib/http";
-import type { Todo, TodoPriority } from "@/types/todo";
+import type { Todo, TodoCategory } from "@/types/todo";
 
 interface TodoAppProps {
   initialTodos: Todo[];
@@ -17,20 +17,19 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
   const [error, setError] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const requestTodoMutation = async (
-    url: string,
-    method: "POST" | "PATCH",
-    body: Record<string, unknown>,
-    fallbackError: string
-  ): Promise<Todo> => {
+  const handleAddTodo = async (
+    text: string,
+    category: TodoCategory,
+    dueDate: string | null
+  ) => {
     setError(null);
 
-    const response = await fetch(url, {
-      method,
+    const response = await fetch("/api/todos", {
+      method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ text, category, dueDate }),
     });
 
     if (response.status === 401) {
@@ -40,50 +39,13 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     }
 
     if (!response.ok) {
-      const message = await readErrorMessage(response, fallbackError);
+      const message = await readErrorMessage(response, "Failed to save task.");
       setError(message);
       throw new Error(message);
     }
 
-    return (await response.json()) as Todo;
-  };
-
-  const handleAddTodo = async (text: string, dueDate: string | null) => {
-    const createdTodo = await requestTodoMutation(
-      "/api/todos",
-      "POST",
-      { text, dueDate },
-      "Failed to save task."
-    );
+    const createdTodo = (await response.json()) as Todo;
     setTodos((prev) => [...prev, createdTodo]);
-  };
-
-  const handleUpdatePriority = async (id: string, priority: TodoPriority) => {
-    const previousPriority = todos.find((todo) => todo.id === id)?.priority;
-    setTodos((prev) =>
-      prev.map((todo) => (todo.id === id ? { ...todo, priority } : todo))
-    );
-
-    try {
-      const updatedTodo = await requestTodoMutation(
-        `/api/todos/${id}`,
-        "PATCH",
-        { priority },
-        "Failed to update task priority."
-      );
-      setTodos((prev) =>
-        prev.map((todo) => (todo.id === updatedTodo.id ? updatedTodo : todo))
-      );
-    } catch (err) {
-      if (previousPriority) {
-        setTodos((prev) =>
-          prev.map((todo) =>
-            todo.id === id ? { ...todo, priority: previousPriority } : todo
-          )
-        );
-      }
-      throw err;
-    }
   };
 
   const handleLogout = async () => {
@@ -145,7 +107,7 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
             {error}
           </p>
         ) : null}
-        <TodoList todos={todos} onUpdatePriority={handleUpdatePriority} />
+        <TodoList todos={todos} />
       </div>
     </section>
   );

@@ -1,36 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { TODO_PRIORITIES } from "@/lib/constants";
-import type { Todo, TodoPriority } from "@/types/todo";
+import { TODO_CATEGORY_FILTER_OPTIONS } from "@/lib/constants";
+import type { Todo, TodoCategory } from "@/types/todo";
+
+type CategoryFilter = (typeof TODO_CATEGORY_FILTER_OPTIONS)[number];
 
 interface TodoListProps {
   todos: Todo[];
-  onUpdatePriority: (id: string, priority: TodoPriority) => Promise<void>;
 }
 
-const PRIORITY_STYLES: Record<
-  TodoPriority,
-  { badge: string; dot: string; row: string }
-> = {
-  Low: {
-    badge:
-      "bg-slate-100 text-slate-700 ring-slate-300/60 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700",
-    dot: "bg-slate-400 dark:bg-slate-500",
-    row: "text-slate-800 hover:bg-white dark:text-slate-200 dark:hover:bg-slate-800/60",
-  },
-  Medium: {
-    badge:
-      "bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20",
-    dot: "bg-indigo-500 dark:bg-indigo-400",
-    row: "text-slate-800 hover:bg-white dark:text-slate-200 dark:hover:bg-slate-800/60",
-  },
-  High: {
-    badge:
-      "bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/20",
-    dot: "bg-rose-500 dark:bg-rose-400",
-    row: "bg-rose-50/40 text-slate-900 hover:bg-rose-50/70 dark:bg-rose-500/5 dark:text-rose-50 dark:hover:bg-rose-500/10",
-  },
+const CATEGORY_BADGE_STYLES: Record<TodoCategory, string> = {
+  Work: "bg-indigo-50 text-indigo-700 ring-indigo-600/20 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-400/20",
+  Personal:
+    "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20",
+  Shopping:
+    "bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/20",
 };
 
 function CalendarIcon() {
@@ -52,107 +37,93 @@ function CalendarIcon() {
   );
 }
 
-interface TodoItemRowProps {
-  todo: Todo;
-  onUpdatePriority: (id: string, priority: TodoPriority) => Promise<void>;
-}
+export function TodoList({ todos }: TodoListProps) {
+  const [selectedCategory, setSelectedCategory] =
+    useState<CategoryFilter>("All");
 
-function TodoItemRow({ todo, onUpdatePriority }: TodoItemRowProps) {
-  const [isUpdating, setIsUpdating] = useState(false);
-  const styles = PRIORITY_STYLES[todo.priority];
-
-  const handleChange = async (event: React.ChangeEvent<HTMLSelectElement>) => {
-    const nextPriority = event.target.value as TodoPriority;
-    if (isUpdating || nextPriority === todo.priority) {
-      return;
-    }
-
-    setIsUpdating(true);
-    try {
-      await onUpdatePriority(todo.id, nextPriority);
-    } catch {
-      // Error banner and state rollback are handled by TodoApp
-    } finally {
-      setIsUpdating(false);
-    }
-  };
+  const filteredTodos =
+    selectedCategory === "All"
+      ? todos
+      : todos.filter((todo) => todo.category === selectedCategory);
 
   return (
-    <li
-      data-testid="todo-item"
-      className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition-colors ${styles.row}`}
-    >
-      <div className="flex min-w-0 flex-1 items-start gap-3">
-        <span
-          aria-hidden="true"
-          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${styles.dot}`}
-        />
-        <div className="min-w-0 flex-1">
-          <span
-            className={`block break-words leading-relaxed ${
-              todo.priority === "High" ? "font-medium" : ""
-            }`}
-          >
-            {todo.text}
-          </span>
-          {todo.dueDate ? (
-            <span
-              data-testid="todo-due-date"
-              className="mt-1 inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600 ring-1 ring-inset ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700"
-            >
-              <CalendarIcon />
-              {todo.dueDate}
-            </span>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-2">
-        <span
-          data-priority={todo.priority}
-          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${styles.badge}`}
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <label
+          htmlFor="todo-category-filter"
+          className="text-xs font-medium text-slate-600 dark:text-slate-400"
         >
-          {todo.priority}
-        </span>
+          Filter by category
+        </label>
         <select
-          value={todo.priority}
-          onChange={handleChange}
-          disabled={isUpdating}
-          aria-label={`Priority for "${todo.text}"`}
-          data-testid="priority-select"
-          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          id="todo-category-filter"
+          value={selectedCategory}
+          onChange={(event) =>
+            setSelectedCategory(event.target.value as CategoryFilter)
+          }
+          aria-label="Filter tasks by category"
+          data-testid="todo-category-filter"
+          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
         >
-          {TODO_PRIORITIES.map((priority) => (
-            <option key={priority} value={priority}>
-              {priority}
+          {TODO_CATEGORY_FILTER_OPTIONS.map((option) => (
+            <option key={option} value={option}>
+              {option}
             </option>
           ))}
         </select>
       </div>
-    </li>
-  );
-}
 
-export function TodoList({ todos, onUpdatePriority }: TodoListProps) {
-  return (
-    <ul
-      data-testid="todo-list"
-      aria-label="Task list"
-      className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/50 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-800/30"
-    >
-      {todos.length === 0 ? (
-        <li className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
-          No tasks yet. Add one above to get started.
-        </li>
-      ) : (
-        todos.map((todo) => (
-          <TodoItemRow
-            key={todo.id}
-            todo={todo}
-            onUpdatePriority={onUpdatePriority}
-          />
-        ))
-      )}
-    </ul>
+      <ul
+        data-testid="todo-list"
+        aria-label="Task list"
+        className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200/80 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
+      >
+        {filteredTodos.length === 0 ? (
+          <li className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+            {todos.length === 0
+              ? "No tasks yet. Add one above to get started."
+              : `No tasks in ${selectedCategory} category.`}
+          </li>
+        ) : (
+          filteredTodos.map((todo) => (
+            <li
+              key={todo.id}
+              data-testid="todo-item"
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-slate-800 transition-colors hover:bg-slate-50/70 dark:text-slate-200 dark:hover:bg-slate-800/50"
+            >
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <span
+                  aria-hidden="true"
+                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-indigo-500 dark:bg-indigo-400"
+                />
+                <div className="min-w-0 flex-1">
+                  <span className="block break-words leading-relaxed">
+                    {todo.text}
+                  </span>
+                  {todo.dueDate ? (
+                    <span
+                      data-testid="todo-due-date"
+                      className="mt-1 inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600 ring-1 ring-inset ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700"
+                    >
+                      <CalendarIcon />
+                      {todo.dueDate}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+
+              <span
+                data-testid="todo-category-badge"
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${
+                  CATEGORY_BADGE_STYLES[todo.category]
+                }`}
+              >
+                {todo.category}
+              </span>
+            </li>
+          ))
+        )}
+      </ul>
+    </div>
   );
 }
