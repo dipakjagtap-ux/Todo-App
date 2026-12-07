@@ -11,9 +11,29 @@ interface TodoAppProps {
   initialTodos: Todo[];
 }
 
+function SearchIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-4 w-4 shrink-0 text-slate-400"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="m21 21-4.35-4.35m1.85-5.15a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"
+      />
+    </svg>
+  );
+}
+
 export function TodoApp({ initialTodos }: TodoAppProps) {
   const router = useRouter();
   const [todos, setTodos] = useState<Todo[]>(initialTodos);
+  const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -48,11 +68,11 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     return (await response.json()) as Todo;
   };
 
-  const handleAddTodo = async (text: string, dueDate: string | null) => {
+  const handleAddTodo = async (text: string) => {
     const createdTodo = await requestTodoMutation(
       "/api/todos",
       "POST",
-      { text, dueDate },
+      { text },
       "Failed to save task."
     );
     setTodos((prev) => [...prev, createdTodo]);
@@ -117,6 +137,11 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     }
   };
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredTodos = normalizedQuery
+    ? todos.filter((todo) => todo.text.toLowerCase().includes(normalizedQuery))
+    : todos;
+
   const taskLabel = todos.length === 1 ? "task" : "tasks";
 
   return (
@@ -161,11 +186,34 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
             {error}
           </p>
         ) : null}
-        <TodoList
-          todos={todos}
-          onUpdatePriority={handleUpdatePriority}
-          onTogglePin={handleTogglePin}
-        />
+
+        <div className="space-y-3">
+          <div className="relative max-w-sm">
+            <label htmlFor="todo-search-input" className="sr-only">
+              Search tasks
+            </label>
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center">
+              <SearchIcon />
+            </span>
+            <input
+              id="todo-search-input"
+              type="text"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search tasks..."
+              aria-label="Search tasks"
+              data-testid="todo-search-input"
+              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3.5 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500"
+            />
+          </div>
+
+          <TodoList
+            todos={filteredTodos}
+            hasActiveSearch={normalizedQuery.length > 0}
+            onUpdatePriority={handleUpdatePriority}
+            onTogglePin={handleTogglePin}
+          />
+        </div>
       </div>
     </section>
   );

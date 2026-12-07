@@ -10,13 +10,11 @@ interface TodoRow {
   id: string;
   text: string;
   priority: TodoPriority;
-  due_date: string | null;
   pinned: boolean;
   created_at: Date;
 }
 
-const TODO_RETURNING_COLUMNS =
-  "id, text, priority, TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date, pinned, created_at";
+const TODO_RETURNING_COLUMNS = "id, text, priority, pinned, created_at";
 
 const globalForPg = globalThis as typeof globalThis & {
   __pgPool?: Pool;
@@ -51,16 +49,14 @@ async function ensureTodosTable(): Promise<void> {
           text TEXT NOT NULL CHECK (char_length(btrim(text)) > 0),
           priority TEXT NOT NULL DEFAULT 'Medium'
             CONSTRAINT todos_priority_check CHECK (priority IN ('Low', 'Medium', 'High')),
-          due_date DATE NULL,
           pinned BOOLEAN NOT NULL DEFAULT FALSE,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         ALTER TABLE todos
           ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'Medium';
         ALTER TABLE todos
-          ADD COLUMN IF NOT EXISTS due_date DATE NULL;
-        ALTER TABLE todos
           ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT FALSE;
+        ALTER TABLE todos DROP COLUMN IF EXISTS due_date;
         DO $$
         BEGIN
           IF NOT EXISTS (
@@ -94,7 +90,6 @@ function mapTodoRow(row: TodoRow): Todo {
     id: row.id,
     text: row.text,
     priority: row.priority,
-    dueDate: row.due_date,
     pinned: row.pinned,
     createdAt: row.created_at.getTime(),
   };
@@ -122,15 +117,14 @@ function normalizeAndValidateTodoText(rawText: string): string {
 export async function createTodo(
   rawText: string,
   priority: TodoPriority = DEFAULT_TODO_PRIORITY,
-  dueDate: string | null = null,
   pinned = false
 ): Promise<Todo> {
   const text = normalizeAndValidateTodoText(rawText);
 
   await ensureTodosTable();
   const result = await getPool().query<TodoRow>(
-    `INSERT INTO todos (text, priority, due_date, pinned) VALUES ($1, $2, $3, $4) RETURNING ${TODO_RETURNING_COLUMNS}`,
-    [text, priority, dueDate, pinned]
+    `INSERT INTO todos (text, priority, pinned) VALUES ($1, $2, $3) RETURNING ${TODO_RETURNING_COLUMNS}`,
+    [text, priority, pinned]
   );
   return mapTodoRow(result.rows[0]);
 }

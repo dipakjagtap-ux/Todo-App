@@ -6,6 +6,7 @@ import type { Todo, TodoPriority } from "@/types/todo";
 
 interface TodoListProps {
   todos: Todo[];
+  hasActiveSearch?: boolean;
   onUpdatePriority: (id: string, priority: TodoPriority) => Promise<void>;
   onTogglePin: (id: string, pinned: boolean) => Promise<void>;
 }
@@ -33,25 +34,6 @@ const PRIORITY_STYLES: Record<
     row: "bg-rose-50/40 text-slate-900 hover:bg-rose-50/70 dark:bg-rose-500/5 dark:text-rose-50 dark:hover:bg-rose-500/10",
   },
 };
-
-function CalendarIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="h-3.5 w-3.5 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5"
-      />
-    </svg>
-  );
-}
 
 function StarIcon({ filled }: { filled: boolean }) {
   return (
@@ -136,31 +118,20 @@ function TodoItemRow({
             todo.pinned ? "bg-amber-500 dark:bg-amber-400" : styles.dot
           }`}
         />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <span
+            className={`break-words leading-relaxed ${
+              todo.priority === "High" || todo.pinned ? "font-medium" : ""
+            }`}
+          >
+            {todo.text}
+          </span>
+          {todo.pinned ? (
             <span
-              className={`break-words leading-relaxed ${
-                todo.priority === "High" || todo.pinned ? "font-medium" : ""
-              }`}
+              data-testid="todo-pinned-badge"
+              className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-500/20 dark:text-amber-200 dark:ring-amber-400/30"
             >
-              {todo.text}
-            </span>
-            {todo.pinned ? (
-              <span
-                data-testid="todo-pinned-badge"
-                className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-500/20 dark:text-amber-200 dark:ring-amber-400/30"
-              >
-                Pinned
-              </span>
-            ) : null}
-          </div>
-          {todo.dueDate ? (
-            <span
-              data-testid="todo-due-date"
-              className="mt-1 inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600 ring-1 ring-inset ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700"
-            >
-              <CalendarIcon />
-              {todo.dueDate}
+              Pinned
             </span>
           ) : null}
         </div>
@@ -211,6 +182,7 @@ function TodoItemRow({
 
 export function TodoList({
   todos,
+  hasActiveSearch = false,
   onUpdatePriority,
   onTogglePin,
 }: TodoListProps) {
@@ -229,7 +201,9 @@ export function TodoList({
     >
       {sortedTodos.length === 0 ? (
         <li className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
-          No tasks yet. Add one above to get started.
+          {hasActiveSearch
+            ? "No matching tasks found."
+            : "No tasks yet. Add one above to get started."}
         </li>
       ) : (
         sortedTodos.map((todo) => (
