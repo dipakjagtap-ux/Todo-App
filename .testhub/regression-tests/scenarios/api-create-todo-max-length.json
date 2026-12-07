@@ -1,9 +1,82 @@
 {
   "flow": "Todos",
   "id": "api-create-todo-max-length",
-  "name": "Create a todo exceeding 30 characters returns 400",
+  "name": "Validate task title length up to 60 characters on POST /api/todos",
+  "priority": "medium",
   "restoreFrom": "api-auth-default",
   "steps": [
+    {
+      "given": {
+        "op": "util.random",
+        "saveAs": "taskName",
+        "with": {
+          "generator": "firstName"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "util.script",
+        "saveAs": "title60",
+        "with": {
+          "input": {
+            "suffix": "${res:taskName}"
+          },
+          "script": [
+            "const base = `API 60 char task ${input.suffix} `;",
+            "return base.padEnd(60, \"x\").slice(0, 60);"
+          ]
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "util.script",
+        "saveAs": "title61",
+        "with": {
+          "input": {
+            "suffix": "${res:taskName}"
+          },
+          "script": [
+            "const base = `API 61 char task ${input.suffix} `;",
+            "return base.padEnd(61, \"x\").slice(0, 61);"
+          ]
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "validRes",
+        "with": {
+          "headers": {
+            "Cookie": "${res:loginRes.headers.set-cookie}"
+          },
+          "json": {
+            "text": "${res:title60}"
+          },
+          "method": "POST",
+          "url": "/api/todos"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 201
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.equals",
+        "with": {
+          "actual": "${res:validRes.bodyJson.text}",
+          "expected": "${res:title60}"
+        }
+      }
+    },
     {
       "when": {
         "op": "api.request",
@@ -13,7 +86,7 @@
             "Cookie": "${res:loginRes.headers.set-cookie}"
           },
           "json": {
-            "text": "This task text is longer than thirty characters"
+            "text": "${res:title61}"
           },
           "method": "POST",
           "url": "/api/todos"
@@ -33,7 +106,7 @@
         "op": "assert.equals",
         "with": {
           "actual": "${res:createRes.bodyJson.error}",
-          "expected": "Task cannot exceed 30 characters"
+          "expected": "Task cannot exceed 60 characters"
         }
       }
     }
@@ -43,6 +116,5 @@
     "todos",
     "validation"
   ],
-  "type": "api",
-  "priority": "medium"
+  "type": "api"
 }

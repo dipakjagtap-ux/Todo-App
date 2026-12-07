@@ -1,13 +1,8 @@
 {
-  "id": "ui-todo-max-length-validation",
-  "name": "Todo exceeding 30 characters shows validation error in UI",
-  "type": "ui",
-  "tags": [
-    "ui",
-    "todos",
-    "validation"
-  ],
   "flow": "Todos",
+  "id": "ui-todo-max-length-validation",
+  "name": "Validate task title length up to 60 characters in UI",
+  "priority": "medium",
   "restoreFrom": "auth-default",
   "steps": [
     {
@@ -19,21 +14,83 @@
       }
     },
     {
+      "and": {
+        "op": "util.random",
+        "saveAs": "taskName",
+        "with": {
+          "generator": "firstName"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "util.script",
+        "saveAs": "title60",
+        "with": {
+          "input": {
+            "suffix": "${res:taskName}"
+          },
+          "script": [
+            "const base = `Valid 60 char task ${input.suffix} `;",
+            "return base.padEnd(60, \"x\").slice(0, 60);"
+          ]
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "util.script",
+        "saveAs": "title61",
+        "with": {
+          "input": {
+            "suffix": "${res:taskName}"
+          },
+          "script": [
+            "const base = `Too long 61 char task ${input.suffix} `;",
+            "return base.padEnd(61, \"x\").slice(0, 61);"
+          ]
+        }
+      }
+    },
+    {
       "when": {
         "op": "ui.fill",
         "with": {
-          "value": "This task is way over thirty chars!",
           "selector": "[data-testid=\"todo-input\"]",
-          "fallbacks": [
-            "#todo-input",
-            "role=textbox[name=\"New task\"i]"
-          ],
-          "fingerprint": {
-            "role": "textbox",
-            "name": "New task",
-            "placeholder": "Add a new task...",
-            "testId": "todo-input"
-          }
+          "value": "${res:title60}"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.click",
+        "with": {
+          "selector": "[data-testid=\"add-todo-button\"]"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectVisible",
+        "with": {
+          "selector": "text=${res:title60}"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "ui.fill",
+        "with": {
+          "selector": "[data-testid=\"todo-input\"]",
+          "value": "${res:title61}"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.click",
+        "with": {
+          "selector": "[data-testid=\"add-todo-button\"]"
         }
       }
     },
@@ -41,20 +98,16 @@
       "then": {
         "op": "ui.expectText",
         "with": {
-          "selector": "[data-testid=\"todo-input-error\"]",
-          "contains": "Task cannot exceed 30 characters",
-          "fallbacks": [
-            "#todo-input-error",
-            "text=\"Task cannot exceed 30 characters\""
-          ],
-          "fingerprint": {
-            "role": "alert",
-            "testId": "todo-input-error",
-            "text": "Task cannot exceed 30 characters"
-          }
+          "contains": "Task cannot exceed 60 characters",
+          "selector": "[data-testid=\"todo-input-error\"]"
         }
       }
     }
   ],
-  "priority": "medium"
+  "tags": [
+    "ui",
+    "todos",
+    "validation"
+  ],
+  "type": "ui"
 }

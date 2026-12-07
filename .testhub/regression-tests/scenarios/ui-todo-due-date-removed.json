@@ -1,0 +1,81 @@
+{
+  "flow": "Todos",
+  "id": "ui-todo-due-date-removed",
+  "name": "Due date input and badges are no longer shown in UI",
+  "restoreFrom": "auth-default",
+  "steps": [
+    {
+      "given": {
+        "op": "ui.goto",
+        "with": {
+          "url": "/"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.expectVisible",
+        "with": {
+          "selector": "[data-testid=\"todo-input\"]"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "util.random",
+        "saveAs": "taskName",
+        "with": {
+          "generator": "firstName"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectHidden",
+        "with": {
+          "selector": "[data-testid=\"todo-due-date-input\"]"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "ui.fill",
+        "with": {
+          "selector": "[data-testid=\"todo-input\"]",
+          "value": "DueDateCheck ${res:taskName}"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.click",
+        "with": {
+          "selector": "[data-testid=\"add-todo-button\"]"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectVisible",
+        "with": {
+          "selector": "text=DueDateCheck ${res:taskName}"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.expectHidden",
+        "with": {
+          "selector": "[data-testid=\"todo-due-date\"]"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "ui",
+    "todos",
+    "due-date"
+  ],
+  "type": "ui",
+  "priority": "medium"
+}

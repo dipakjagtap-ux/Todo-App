@@ -1,0 +1,73 @@
+{
+  "flow": "Todos",
+  "id": "ui-todo-priority-removed",
+  "name": "Task priority dropdown and badges are no longer shown in UI",
+  "priority": "medium",
+  "restoreFrom": "auth-default",
+  "steps": [
+    {
+      "given": {
+        "op": "ui.goto",
+        "with": {
+          "url": "/"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "util.random",
+        "saveAs": "taskName",
+        "with": {
+          "generator": "firstName"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "ui.fill",
+        "with": {
+          "selector": "[data-testid=\"todo-input\"]",
+          "value": "Check ${res:taskName}"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.click",
+        "with": {
+          "selector": "[data-testid=\"add-todo-button\"]"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectVisible",
+        "with": {
+          "selector": "text=Check ${res:taskName}"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.expectHidden",
+        "with": {
+          "selector": "[data-testid=\"todo-priority-select\"]"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.expectHidden",
+        "with": {
+          "selector": "[data-testid=\"todo-priority\"]"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "ui",
+    "todos",
+    "priority"
+  ],
+  "type": "ui"
+}

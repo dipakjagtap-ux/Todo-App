@@ -64,6 +64,14 @@
           "selector": "text=Task ${res:taskName}"
         }
       }
+    },
+    {
+      "and": {
+        "op": "ui.expectHidden",
+        "with": {
+          "selector": "[data-testid=\"todo-item\"]:has-text(\"Task ${res:taskName}\") [data-testid=\"todo-due-date\"]"
+        }
+      }
     }
   ],
   "tags": [

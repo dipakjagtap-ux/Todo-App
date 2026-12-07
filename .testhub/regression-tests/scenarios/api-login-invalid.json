@@ -1,7 +1,8 @@
 {
   "flow": "Authentication",
   "id": "api-login-invalid",
-  "name": "Login with invalid credentials returns 401",
+  "name": "Login with invalid credentials via API returns 401 with updated error",
+  "priority": "high",
   "steps": [
     {
       "when": {
@@ -30,7 +31,7 @@
         "op": "assert.equals",
         "with": {
           "actual": "${res:loginRes.bodyJson.error}",
-          "expected": "Invalid username or password."
+          "expected": "Invalid username or password. Please try again."
         }
       }
     }
@@ -40,6 +41,5 @@
     "auth",
     "negative"
   ],
-  "type": "api",
-  "priority": "high"
+  "type": "api"
 }

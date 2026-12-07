@@ -1,0 +1,81 @@
+{
+  "flow": "Todos",
+  "id": "api-todo-due-date-unsupported",
+  "name": "Due date is no longer supported in POST /api/todos",
+  "restoreFrom": "api-auth-default",
+  "steps": [
+    {
+      "given": {
+        "op": "util.random",
+        "saveAs": "taskName",
+        "with": {
+          "generator": "firstName"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "createRes",
+        "with": {
+          "headers": {
+            "Cookie": "${res:loginRes.headers.set-cookie}"
+          },
+          "json": {
+            "dueDate": "2026-12-31",
+            "text": "DueDate API ${res:taskName}"
+          },
+          "method": "POST",
+          "url": "/api/todos"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 201
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.equals",
+        "with": {
+          "actual": "${res:createRes.bodyJson.text}",
+          "expected": "DueDate API ${res:taskName}"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "util.script",
+        "saveAs": "dueDateState",
+        "with": {
+          "input": {
+            "todo": "${res:createRes.bodyJson}"
+          },
+          "script": [
+            "return Object.prototype.hasOwnProperty.call(input.todo, \"dueDate\") ? \"present\" : \"absent\";"
+          ]
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.equals",
+        "with": {
+          "actual": "${res:dueDateState}",
+          "expected": "absent"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "api",
+    "todos",
+    "due-date"
+  ],
+  "type": "api",
+  "priority": "medium"
+}

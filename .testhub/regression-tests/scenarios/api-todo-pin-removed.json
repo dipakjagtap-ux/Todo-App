@@ -1,0 +1,153 @@
+{
+  "flow": "Todos",
+  "id": "api-todo-pin-removed",
+  "name": "Verify GET /api/todos no longer sorts or exposes pinned state",
+  "priority": "medium",
+  "restoreFrom": "api-auth-default",
+  "steps": [
+    {
+      "given": {
+        "op": "util.random",
+        "saveAs": "rand1",
+        "with": {
+          "generator": "firstName"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "util.random",
+        "saveAs": "rand2",
+        "with": {
+          "generator": "firstName"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "todo1Res",
+        "with": {
+          "headers": {
+            "Cookie": "${res:loginRes.headers.set-cookie}"
+          },
+          "json": {
+            "text": "PinRemovedFirst ${res:rand1}"
+          },
+          "method": "POST",
+          "url": "/api/todos"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 201
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "api.request",
+        "saveAs": "todo2Res",
+        "with": {
+          "headers": {
+            "Cookie": "${res:loginRes.headers.set-cookie}"
+          },
+          "json": {
+            "text": "PinRemovedSecond ${res:rand2}"
+          },
+          "method": "POST",
+          "url": "/api/todos"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 201
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "listRes",
+        "with": {
+          "headers": {
+            "Cookie": "${res:loginRes.headers.set-cookie}"
+          },
+          "method": "GET",
+          "url": "/api/todos"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 200
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "util.script",
+        "saveAs": "pinnedState",
+        "with": {
+          "input": {
+            "todos": "${res:listRes.bodyJson}"
+          },
+          "script": [
+            "if (!Array.isArray(input.todos)) return \"not-array\";",
+            "return input.todos.some((t) => Object.prototype.hasOwnProperty.call(t, \"pinned\")) ? \"present\" : \"absent\";"
+          ]
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.equals",
+        "with": {
+          "actual": "${res:pinnedState}",
+          "expected": "absent"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "util.script",
+        "saveAs": "orderState",
+        "with": {
+          "input": {
+            "id1": "${res:todo1Res.bodyJson.id}",
+            "id2": "${res:todo2Res.bodyJson.id}",
+            "todos": "${res:listRes.bodyJson}"
+          },
+          "script": [
+            "const idx1 = input.todos.findIndex((t) => t.id === input.id1);",
+            "const idx2 = input.todos.findIndex((t) => t.id === input.id2);",
+            "return idx1 !== -1 && idx2 !== -1 && idx1 < idx2 ? \"creation-order\" : \"unexpected-order\";"
+          ]
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.equals",
+        "with": {
+          "actual": "${res:orderState}",
+          "expected": "creation-order"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "api",
+    "todos",
+    "pin"
+  ],
+  "type": "api"
+}
