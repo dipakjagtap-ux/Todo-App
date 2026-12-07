@@ -78,49 +78,33 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     setTodos((prev) => [...prev, createdTodo]);
   };
 
-  const patchTodoField = async <K extends "priority" | "pinned">(
-    id: string,
-    field: K,
-    value: Todo[K],
-    fallbackError: string
-  ) => {
-    const previousValue = todos.find((todo) => todo.id === id)?.[field];
+  const handleUpdatePriority = async (id: string, priority: TodoPriority) => {
+    const previousPriority = todos.find((todo) => todo.id === id)?.priority;
     setTodos((prev) =>
-      prev.map((todo) => (todo.id === id ? { ...todo, [field]: value } : todo))
+      prev.map((todo) => (todo.id === id ? { ...todo, priority } : todo))
     );
 
     try {
       const updatedTodo = await requestTodoMutation(
         `/api/todos/${id}`,
         "PATCH",
-        { [field]: value },
-        fallbackError
+        { priority },
+        "Failed to update task priority."
       );
       setTodos((prev) =>
         prev.map((todo) => (todo.id === updatedTodo.id ? updatedTodo : todo))
       );
     } catch (err) {
-      if (previousValue !== undefined) {
+      if (previousPriority) {
         setTodos((prev) =>
           prev.map((todo) =>
-            todo.id === id ? { ...todo, [field]: previousValue } : todo
+            todo.id === id ? { ...todo, priority: previousPriority } : todo
           )
         );
       }
       throw err;
     }
   };
-
-  const handleUpdatePriority = (id: string, priority: TodoPriority) =>
-    patchTodoField(
-      id,
-      "priority",
-      priority,
-      "Failed to update task priority."
-    );
-
-  const handleTogglePin = (id: string, pinned: boolean) =>
-    patchTodoField(id, "pinned", pinned, "Failed to update task pin status.");
 
   const handleLogout = async () => {
     if (isLoggingOut) {
@@ -211,7 +195,6 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
             todos={filteredTodos}
             hasActiveSearch={normalizedQuery.length > 0}
             onUpdatePriority={handleUpdatePriority}
-            onTogglePin={handleTogglePin}
           />
         </div>
       </div>
