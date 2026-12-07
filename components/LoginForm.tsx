@@ -2,18 +2,33 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { readErrorMessage } from "@/lib/http";
+import {
+  INVALID_CREDENTIALS_ERROR,
+  TOO_MANY_ATTEMPTS_ERROR,
+} from "@/lib/constants";
 
-export function LoginForm() {
+interface LoginFormProps {
+  initialLocked?: boolean;
+}
+
+interface LoginErrorPayload {
+  error?: string;
+  locked?: boolean;
+}
+
+export function LoginForm({ initialLocked = false }: LoginFormProps) {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [isLocked, setIsLocked] = useState(initialLocked);
+  const [error, setError] = useState<string | null>(
+    initialLocked ? TOO_MANY_ATTEMPTS_ERROR : null
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isSubmitting) {
+    if (isSubmitting || isLocked) {
       return;
     }
 
@@ -36,11 +51,20 @@ export function LoginForm() {
       });
 
       if (!response.ok) {
-        const message = await readErrorMessage(
-          response,
-          "Invalid username or password."
-        );
-        setError(message);
+        let payload: LoginErrorPayload = {};
+        try {
+          payload = (await response.json()) as LoginErrorPayload;
+        } catch {
+          // Ignore JSON parse errors on error responses
+        }
+
+        if (response.status === 429 || payload.locked) {
+          setIsLocked(true);
+          setError(TOO_MANY_ATTEMPTS_ERROR);
+          return;
+        }
+
+        setError(payload.error ?? INVALID_CREDENTIALS_ERROR);
         return;
       }
 
@@ -52,6 +76,8 @@ export function LoginForm() {
       setIsSubmitting(false);
     }
   };
+
+  const controlsDisabled = isSubmitting || isLocked;
 
   return (
     <section className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-lg shadow-slate-200/60 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none sm:p-7">
@@ -79,9 +105,9 @@ export function LoginForm() {
             onChange={(event) => setUsername(event.target.value)}
             placeholder="Enter username"
             autoComplete="username"
-            disabled={isSubmitting}
+            disabled={controlsDisabled}
             data-testid="login-username"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:bg-slate-800"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:bg-slate-800"
           />
         </div>
 
@@ -99,9 +125,9 @@ export function LoginForm() {
             onChange={(event) => setPassword(event.target.value)}
             placeholder="Enter password"
             autoComplete="current-password"
-            disabled={isSubmitting}
+            disabled={controlsDisabled}
             data-testid="login-password"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:bg-slate-800"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:bg-slate-800"
           />
         </div>
 
@@ -117,7 +143,7 @@ export function LoginForm() {
 
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={controlsDisabled}
           data-testid="login-submit"
           className="inline-flex w-full items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:focus:ring-offset-slate-900"
         >

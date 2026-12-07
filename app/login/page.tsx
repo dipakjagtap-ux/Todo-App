@@ -1,13 +1,14 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/LoginForm";
-import { isAuthenticated } from "@/lib/auth";
+import { isAuthenticated, isLoginLocked } from "@/lib/auth";
 
 async function LoginGate() {
   if (await isAuthenticated()) {
     redirect("/");
   }
-  return <LoginForm />;
+  const locked = await isLoginLocked();
+  return <LoginForm initialLocked={locked} />;
 }
 
 export default function LoginPage() {
