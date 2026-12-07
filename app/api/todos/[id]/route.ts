@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAuthenticated } from "@/lib/auth";
-import { updateTodoPriority } from "@/lib/db";
-import { isValidUuid, parsePriorityBody } from "@/lib/todoValidation";
+import { updateTodoFields } from "@/lib/db";
+import { isValidUuid, parsePatchTodoBody } from "@/lib/todoValidation";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -17,13 +17,13 @@ export async function PATCH(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Invalid task ID." }, { status: 400 });
   }
 
-  const parsed = await parsePriorityBody(request);
+  const parsed = await parsePatchTodoBody(request);
   if ("errorResponse" in parsed) {
     return parsed.errorResponse;
   }
 
   try {
-    const updated = await updateTodoPriority(id, parsed.priority);
+    const updated = await updateTodoFields(id, parsed);
     if (!updated) {
       return NextResponse.json({ error: "Task not found." }, { status: 404 });
     }

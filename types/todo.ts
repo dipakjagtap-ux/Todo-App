@@ -5,5 +5,6 @@ export interface Todo {
   text: string;
   priority: TodoPriority;
   dueDate: string | null;
+  pinned: boolean;
   createdAt: number;
 }
