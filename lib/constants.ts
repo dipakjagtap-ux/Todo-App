@@ -1,7 +1,7 @@
 import type { TodoPriority } from "@/types/todo";
 
-export const MAX_TASK_LENGTH = 60;
-export const TASK_LENGTH_ERROR = "Task cannot exceed 60 characters";
+export const MAX_TASK_LENGTH = 80;
+export const TASK_LENGTH_ERROR = "Task cannot exceed 80 characters";
 
 export const TODO_PRIORITIES: readonly TodoPriority[] = [
   "Low",

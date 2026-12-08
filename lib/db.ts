@@ -140,3 +140,12 @@ export async function updateTodoPriority(
 
   return mapTodoRow(result.rows[0]);
 }
+
+export async function deleteTodo(id: string): Promise<boolean> {
+  await ensureTodosTable();
+  const result = await getPool().query(
+    "DELETE FROM todos WHERE id = $1 RETURNING id",
+    [id]
+  );
+  return result.rows.length > 0;
+}
