@@ -1,0 +1,32 @@
+{
+  "flow": "Todos",
+  "id": "api-delete-todo-unauth",
+  "name": "Reject unauthenticated DELETE /api/todos/:id requests with 401",
+  "priority": "high",
+  "steps": [
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "unauthDeleteRes",
+        "with": {
+          "method": "DELETE",
+          "url": "/api/todos/00000000-0000-0000-0000-000000000000"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 401
+        }
+      }
+    }
+  ],
+  "tags": [
+    "api",
+    "todos",
+    "security"
+  ],
+  "type": "api"
+}

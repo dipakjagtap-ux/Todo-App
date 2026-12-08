@@ -1,0 +1,123 @@
+{
+  "flow": "Todos",
+  "id": "ui-delete-todo",
+  "name": "Delete an individual task from the Todo board in the UI",
+  "priority": "high",
+  "restoreFrom": "auth-default",
+  "steps": [
+    {
+      "given": {
+        "op": "ui.goto",
+        "with": {
+          "url": "/"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "util.random",
+        "saveAs": "taskName",
+        "with": {
+          "generator": "firstName"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "ui.fill",
+        "with": {
+          "selector": "[data-testid=\"todo-input\"]",
+          "value": "DeleteMe ${res:taskName}"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.click",
+        "with": {
+          "selector": "[data-testid=\"add-todo-button\"]"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectVisible",
+        "with": {
+          "selector": "text=DeleteMe ${res:taskName}"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.expectVisible",
+        "with": {
+          "selector": "[data-testid=\"todo-item\"]:has-text(\"DeleteMe ${res:taskName}\") [data-testid=\"delete-todo-button\"]"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.expectVisible",
+        "with": {
+          "selector": "[data-testid=\"todo-count\"]"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.storeText",
+        "saveAs": "countBefore",
+        "with": {
+          "match": "(\\d+)",
+          "selector": "[data-testid=\"todo-count\"]"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "util.script",
+        "saveAs": "expectedCountAfter",
+        "with": {
+          "input": {
+            "before": "${res:countBefore}"
+          },
+          "script": [
+            "const n = Number(input.before);",
+            "return `${n - 1} ${n - 1 === 1 ? \"task\" : \"tasks\"}`;"
+          ]
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "ui.click",
+        "with": {
+          "selector": "[data-testid=\"todo-item\"]:has-text(\"DeleteMe ${res:taskName}\") [data-testid=\"delete-todo-button\"]"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectHidden",
+        "with": {
+          "selector": "text=DeleteMe ${res:taskName}"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.expectText",
+        "with": {
+          "equals": "${res:expectedCountAfter}",
+          "selector": "[data-testid=\"todo-count\"]"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "ui",
+    "todos",
+    "delete"
+  ],
+  "type": "ui"
+}

@@ -1,7 +1,7 @@
 {
   "flow": "Todos",
   "id": "ui-todo-max-length-validation",
-  "name": "Validate task title length up to 60 characters in UI",
+  "name": "Validate task title length up to 80 characters in UI",
   "priority": "medium",
   "restoreFrom": "auth-default",
   "steps": [
@@ -25,14 +25,14 @@
     {
       "and": {
         "op": "util.script",
-        "saveAs": "title60",
+        "saveAs": "title80",
         "with": {
           "input": {
             "suffix": "${res:taskName}"
           },
           "script": [
-            "const base = `Valid 60 char task ${input.suffix} `;",
-            "return base.padEnd(60, \"x\").slice(0, 60);"
+            "const base = `Valid 80 char task ${input.suffix} `;",
+            "return base.padEnd(80, \"x\").slice(0, 80);"
           ]
         }
       }
@@ -40,14 +40,14 @@
     {
       "and": {
         "op": "util.script",
-        "saveAs": "title61",
+        "saveAs": "title81",
         "with": {
           "input": {
             "suffix": "${res:taskName}"
           },
           "script": [
-            "const base = `Too long 61 char task ${input.suffix} `;",
-            "return base.padEnd(61, \"x\").slice(0, 61);"
+            "const base = `Too long 81 char task ${input.suffix} `;",
+            "return base.padEnd(81, \"x\").slice(0, 81);"
           ]
         }
       }
@@ -57,7 +57,7 @@
         "op": "ui.fill",
         "with": {
           "selector": "[data-testid=\"todo-input\"]",
-          "value": "${res:title60}"
+          "value": "${res:title80}"
         }
       }
     },
@@ -73,7 +73,7 @@
       "then": {
         "op": "ui.expectVisible",
         "with": {
-          "selector": "text=${res:title60}"
+          "selector": "text=${res:title80}"
         }
       }
     },
@@ -82,7 +82,7 @@
         "op": "ui.fill",
         "with": {
           "selector": "[data-testid=\"todo-input\"]",
-          "value": "${res:title61}"
+          "value": "${res:title81}"
         }
       }
     },
@@ -98,7 +98,7 @@
       "then": {
         "op": "ui.expectText",
         "with": {
-          "contains": "Task cannot exceed 60 characters",
+          "contains": "Task cannot exceed 80 characters",
           "selector": "[data-testid=\"todo-input-error\"]"
         }
       }

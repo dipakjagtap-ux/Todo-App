@@ -1,0 +1,85 @@
+{
+  "flow": "Todos",
+  "id": "api-delete-todo",
+  "name": "Delete a task via DELETE /api/todos/:id and handle non-existent task IDs",
+  "priority": "high",
+  "restoreFrom": {
+    "fresh": true,
+    "setup": "api-auth-default"
+  },
+  "steps": [
+    {
+      "given": {
+        "op": "util.random",
+        "saveAs": "taskName",
+        "with": {
+          "generator": "firstName"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "api.request",
+        "saveAs": "createRes",
+        "with": {
+          "headers": {
+            "Cookie": "${res:loginRes.headers.set-cookie}"
+          },
+          "json": {
+            "text": "Task ${res:taskName}"
+          },
+          "method": "POST",
+          "url": "/api/todos"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "deleteRes",
+        "with": {
+          "headers": {
+            "Cookie": "${res:loginRes.headers.set-cookie}"
+          },
+          "method": "DELETE",
+          "url": "/api/todos/${res:createRes.bodyJson.id}"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 200
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "notFoundRes",
+        "with": {
+          "headers": {
+            "Cookie": "${res:loginRes.headers.set-cookie}"
+          },
+          "method": "DELETE",
+          "url": "/api/todos/00000000-0000-0000-0000-000000000000"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 404
+        }
+      }
+    }
+  ],
+  "tags": [
+    "api",
+    "todos",
+    "delete"
+  ],
+  "type": "api"
+}
