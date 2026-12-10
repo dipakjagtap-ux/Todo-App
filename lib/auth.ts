@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import {
   INVALID_CREDENTIALS_ERROR,
@@ -115,6 +116,7 @@ export function verifySessionToken(token: string | undefined): boolean {
 export async function isAuthenticated(): Promise<boolean> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  await io();
   return verifySessionToken(token);
 }
 
@@ -182,6 +184,7 @@ export function checkAttemptLockout(token: string | undefined): boolean {
 export async function isLoginLocked(): Promise<boolean> {
   const cookieStore = await cookies();
   const token = cookieStore.get(ATTEMPTS_COOKIE_NAME)?.value;
+  await io();
   return checkAttemptLockout(token);
 }
 
