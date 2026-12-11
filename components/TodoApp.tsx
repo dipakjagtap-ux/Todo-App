@@ -136,7 +136,7 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
             To-Do List
           </h1>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-            Capture your tasks for today
+            Capture, search, and prioritize your tasks
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
@@ -181,6 +181,11 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
               type="text"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && searchQuery) {
+                  setSearchQuery("");
+                }
+              }}
               placeholder="Search tasks..."
               aria-label="Search tasks"
               data-testid="todo-search-input"
