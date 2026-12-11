@@ -142,7 +142,7 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
             To-Do List
           </h1>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-            Capture, search, and prioritize your tasks
+            Track, search, and complete your tasks
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
