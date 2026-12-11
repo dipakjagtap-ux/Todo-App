@@ -3,9 +3,19 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { TodoInput } from "@/components/TodoInput";
-import { TodoList } from "@/components/TodoList";
+import {
+  filterAndSortTodos,
+  TodoList,
+  type PriorityFilter,
+} from "@/components/TodoList";
+import { TODO_PRIORITIES } from "@/lib/constants";
 import { readErrorMessage } from "@/lib/http";
 import type { Todo, TodoPriority } from "@/types/todo";
+
+const PRIORITY_FILTERS: readonly PriorityFilter[] = [
+  "All",
+  ...TODO_PRIORITIES,
+];
 
 interface TodoAppProps {
   initialTodos: Todo[];
@@ -15,6 +25,7 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
   const router = useRouter();
   const [todos, setTodos] = useState<Todo[]>(initialTodos);
   const [searchQuery, setSearchQuery] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("All");
   const [error, setError] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -110,7 +121,12 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     }
   };
 
+  const filteredTodos = filterAndSortTodos(todos, searchQuery, priorityFilter);
   const taskLabel = todos.length === 1 ? "task" : "tasks";
+  const countText =
+    filteredTodos.length !== todos.length
+      ? `Showing ${filteredTodos.length} of ${todos.length} ${taskLabel}`
+      : `${todos.length} ${taskLabel}`;
 
   return (
     <section className="flex min-h-screen w-full flex-1 flex-col bg-slate-50 dark:bg-slate-950">
@@ -120,7 +136,7 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
             To-Do List
           </h1>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-            Capture your tasks for today
+            Capture, search, and prioritize your tasks
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
@@ -128,7 +144,7 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
             data-testid="todo-count"
             className="rounded-full bg-indigo-50 px-3.5 py-1 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-600/15 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-400/20"
           >
-            {todos.length} {taskLabel}
+            {countText}
           </span>
           <button
             type="button"
@@ -155,36 +171,70 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
           </p>
         ) : null}
 
-        <div className="flex items-center gap-2 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <label htmlFor="todo-search-input" className="sr-only">
-            Search tasks
-          </label>
-          <input
-            id="todo-search-input"
-            type="text"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Search tasks..."
-            aria-label="Search tasks"
-            data-testid="todo-search-input"
-            className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:bg-slate-800"
-          />
-          {searchQuery ? (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Clear search"
-              data-testid="clear-search-button"
-              className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-            >
-              Clear
-            </button>
-          ) : null}
+        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <label htmlFor="todo-search-input" className="sr-only">
+              Search tasks
+            </label>
+            <input
+              id="todo-search-input"
+              type="text"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && searchQuery) {
+                  setSearchQuery("");
+                }
+              }}
+              placeholder="Search tasks..."
+              aria-label="Search tasks"
+              data-testid="todo-search-input"
+              className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:bg-slate-800"
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                data-testid="clear-search-button"
+                className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              >
+                Clear
+              </button>
+            ) : null}
+          </div>
+
+          <div
+            role="group"
+            aria-label="Filter by priority"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            {PRIORITY_FILTERS.map((option) => {
+              const isActive = priorityFilter === option;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setPriorityFilter(option)}
+                  aria-pressed={isActive}
+                  data-testid={`priority-filter-${option.toLowerCase()}`}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-indigo-500/30 ${
+                    isActive
+                      ? "bg-indigo-600 text-white shadow-sm dark:bg-indigo-500"
+                      : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                  }`}
+                >
+                  {option}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <TodoList
           todos={todos}
           searchQuery={searchQuery}
+          priorityFilter={priorityFilter}
           onUpdatePriority={handleUpdatePriority}
           onDeleteTodo={handleDeleteTodo}
         />

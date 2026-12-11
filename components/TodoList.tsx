@@ -4,9 +4,31 @@ import { useState } from "react";
 import { TODO_PRIORITIES } from "@/lib/constants";
 import type { Todo, TodoPriority } from "@/types/todo";
 
+export type PriorityFilter = "All" | TodoPriority;
+
+export function filterAndSortTodos(
+  todos: Todo[],
+  searchQuery = "",
+  priorityFilter: PriorityFilter = "All"
+): Todo[] {
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  return [...todos]
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .filter((todo) => {
+      const matchesPriority =
+        priorityFilter === "All" || todo.priority === priorityFilter;
+      const matchesSearch = normalizedQuery
+        ? todo.text.toLowerCase().includes(normalizedQuery)
+        : true;
+      return matchesPriority && matchesSearch;
+    });
+}
+
 interface TodoListProps {
   todos: Todo[];
   searchQuery?: string;
+  priorityFilter?: PriorityFilter;
   onUpdatePriority: (id: string, priority: TodoPriority) => Promise<void>;
   onDeleteTodo: (id: string) => Promise<void>;
 }
@@ -139,15 +161,11 @@ function TodoItemRow({
 export function TodoList({
   todos,
   searchQuery = "",
+  priorityFilter = "All",
   onUpdatePriority,
   onDeleteTodo,
 }: TodoListProps) {
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const sortedTodos = [...todos]
-    .sort((a, b) => a.createdAt - b.createdAt)
-    .filter((todo) =>
-      normalizedQuery ? todo.text.toLowerCase().includes(normalizedQuery) : true
-    );
+  const sortedTodos = filterAndSortTodos(todos, searchQuery, priorityFilter);
 
   return (
     <ul
