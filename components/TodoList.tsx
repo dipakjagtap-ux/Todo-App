@@ -6,6 +6,7 @@ import type { Todo, TodoPriority } from "@/types/todo";
 
 interface TodoListProps {
   todos: Todo[];
+  searchQuery?: string;
   onUpdatePriority: (id: string, priority: TodoPriority) => Promise<void>;
   onDeleteTodo: (id: string) => Promise<void>;
 }
@@ -137,10 +138,16 @@ function TodoItemRow({
 
 export function TodoList({
   todos,
+  searchQuery = "",
   onUpdatePriority,
   onDeleteTodo,
 }: TodoListProps) {
-  const sortedTodos = [...todos].sort((a, b) => a.createdAt - b.createdAt);
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const sortedTodos = [...todos]
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .filter((todo) =>
+      normalizedQuery ? todo.text.toLowerCase().includes(normalizedQuery) : true
+    );
 
   return (
     <ul
@@ -148,9 +155,19 @@ export function TodoList({
       aria-label="Task list"
       className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/50 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-800/30"
     >
-      {sortedTodos.length === 0 ? (
-        <li className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+      {todos.length === 0 ? (
+        <li
+          data-testid="todo-empty-state"
+          className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
+        >
           No tasks yet. Add one above to get started.
+        </li>
+      ) : sortedTodos.length === 0 ? (
+        <li
+          data-testid="todo-empty-search"
+          className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
+        >
+          No matching tasks found.
         </li>
       ) : (
         sortedTodos.map((todo) => (
