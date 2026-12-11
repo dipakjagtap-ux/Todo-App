@@ -10,10 +10,11 @@ interface TodoRow {
   id: string;
   text: string;
   priority: TodoPriority;
+  completed: boolean;
   created_at: Date;
 }
 
-const TODO_RETURNING_COLUMNS = "id, text, priority, created_at";
+const TODO_RETURNING_COLUMNS = "id, text, priority, completed, created_at";
 
 const globalForPg = globalThis as typeof globalThis & {
   __pgPool?: Pool;
@@ -48,10 +49,13 @@ async function ensureTodosTable(): Promise<void> {
           text TEXT NOT NULL CHECK (char_length(btrim(text)) > 0),
           priority TEXT NOT NULL DEFAULT 'Medium'
             CONSTRAINT todos_priority_check CHECK (priority IN ('Low', 'Medium', 'High')),
+          completed BOOLEAN NOT NULL DEFAULT FALSE,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         ALTER TABLE todos
           ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'Medium';
+        ALTER TABLE todos
+          ADD COLUMN IF NOT EXISTS completed BOOLEAN NOT NULL DEFAULT FALSE;
         ALTER TABLE todos DROP COLUMN IF EXISTS due_date;
         ALTER TABLE todos DROP COLUMN IF EXISTS pinned;
         DO $$
@@ -87,6 +91,7 @@ function mapTodoRow(row: TodoRow): Todo {
     id: row.id,
     text: row.text,
     priority: row.priority,
+    completed: Boolean(row.completed),
     createdAt: row.created_at.getTime(),
   };
 }
@@ -112,26 +117,46 @@ function normalizeAndValidateTodoText(rawText: string): string {
 
 export async function createTodo(
   rawText: string,
-  priority: TodoPriority = DEFAULT_TODO_PRIORITY
+  priority: TodoPriority = DEFAULT_TODO_PRIORITY,
+  completed = false
 ): Promise<Todo> {
   const text = normalizeAndValidateTodoText(rawText);
 
   await ensureTodosTable();
   const result = await getPool().query<TodoRow>(
-    `INSERT INTO todos (text, priority) VALUES ($1, $2) RETURNING ${TODO_RETURNING_COLUMNS}`,
-    [text, priority]
+    `INSERT INTO todos (text, priority, completed) VALUES ($1, $2, $3) RETURNING ${TODO_RETURNING_COLUMNS}`,
+    [text, priority, completed]
   );
   return mapTodoRow(result.rows[0]);
 }
 
-export async function updateTodoPriority(
+export async function updateTodo(
   id: string,
-  priority: TodoPriority
+  updates: { completed?: boolean; priority?: TodoPriority }
 ): Promise<Todo | null> {
   await ensureTodosTable();
+
+  const assignments: string[] = [];
+  const values: Array<boolean | TodoPriority | string> = [];
+
+  if (updates.completed !== undefined) {
+    values.push(updates.completed);
+    assignments.push(`completed = $${values.length}`);
+  }
+
+  if (updates.priority !== undefined) {
+    values.push(updates.priority);
+    assignments.push(`priority = $${values.length}`);
+  }
+
+  if (assignments.length === 0) {
+    return null;
+  }
+
+  values.push(id);
   const result = await getPool().query<TodoRow>(
-    `UPDATE todos SET priority = $1 WHERE id = $2 RETURNING ${TODO_RETURNING_COLUMNS}`,
-    [priority, id]
+    `UPDATE todos SET ${assignments.join(", ")} WHERE id = $${values.length} RETURNING ${TODO_RETURNING_COLUMNS}`,
+    values
   );
 
   if (result.rows.length === 0) {

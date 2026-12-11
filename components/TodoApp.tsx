@@ -10,7 +10,7 @@ import {
 } from "@/components/TodoList";
 import { TODO_PRIORITIES } from "@/lib/constants";
 import { readErrorMessage } from "@/lib/http";
-import type { Todo, TodoPriority } from "@/types/todo";
+import type { Todo } from "@/types/todo";
 
 const PRIORITY_FILTERS: readonly PriorityFilter[] = [
   "All",
@@ -26,6 +26,7 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
   const [todos, setTodos] = useState<Todo[]>(initialTodos);
   const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("All");
+  const [hideCompleted, setHideCompleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -68,27 +69,27 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     setTodos((prev) => [...prev, createdTodo]);
   };
 
-  const handleUpdatePriority = async (id: string, priority: TodoPriority) => {
-    const previousPriority = todos.find((todo) => todo.id === id)?.priority;
+  const handleToggleCompleted = async (id: string, completed: boolean) => {
+    const previousCompleted = todos.find((todo) => todo.id === id)?.completed;
     setTodos((prev) =>
-      prev.map((todo) => (todo.id === id ? { ...todo, priority } : todo))
+      prev.map((todo) => (todo.id === id ? { ...todo, completed } : todo))
     );
 
     try {
       const updatedTodo = await requestTodoMutation<Todo>(
         `/api/todos/${id}`,
         "PATCH",
-        { priority },
-        "Failed to update task priority."
+        { completed },
+        "Failed to update task status."
       );
       setTodos((prev) =>
         prev.map((todo) => (todo.id === updatedTodo.id ? updatedTodo : todo))
       );
     } catch (err) {
-      if (previousPriority) {
+      if (previousCompleted !== undefined) {
         setTodos((prev) =>
           prev.map((todo) =>
-            todo.id === id ? { ...todo, priority: previousPriority } : todo
+            todo.id === id ? { ...todo, completed: previousCompleted } : todo
           )
         );
       }
@@ -121,12 +122,17 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     }
   };
 
-  const filteredTodos = filterAndSortTodos(todos, searchQuery, priorityFilter);
+  const filteredTodos = filterAndSortTodos(
+    todos,
+    searchQuery,
+    priorityFilter,
+    hideCompleted
+  );
+  const hasActiveFilter =
+    searchQuery.trim().length > 0 ||
+    priorityFilter !== "All" ||
+    hideCompleted;
   const taskLabel = todos.length === 1 ? "task" : "tasks";
-  const countText =
-    filteredTodos.length !== todos.length
-      ? `Showing ${filteredTodos.length} of ${todos.length} ${taskLabel}`
-      : `${todos.length} ${taskLabel}`;
 
   return (
     <section className="flex min-h-screen w-full flex-1 flex-col bg-slate-50 dark:bg-slate-950">
@@ -140,12 +146,14 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          <span
-            data-testid="todo-count"
-            className="rounded-full bg-indigo-50 px-3.5 py-1 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-600/15 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-400/20"
-          >
-            {countText}
-          </span>
+          {hasActiveFilter ? (
+            <span
+              data-testid="todo-count"
+              className="rounded-full bg-indigo-50 px-3.5 py-1 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-600/15 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-400/20"
+            >
+              Showing {filteredTodos.length} of {todos.length} {taskLabel}
+            </span>
+          ) : null}
           <button
             type="button"
             onClick={handleLogout}
@@ -228,6 +236,19 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setHideCompleted((prev) => !prev)}
+              aria-pressed={hideCompleted}
+              data-testid="hide-completed-toggle"
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-indigo-500/30 ${
+                hideCompleted
+                  ? "bg-indigo-600 text-white shadow-sm dark:bg-indigo-500"
+                  : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              }`}
+            >
+              Hide completed
+            </button>
           </div>
         </div>
 
@@ -235,7 +256,8 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
           todos={todos}
           searchQuery={searchQuery}
           priorityFilter={priorityFilter}
-          onUpdatePriority={handleUpdatePriority}
+          hideCompleted={hideCompleted}
+          onToggleCompleted={handleToggleCompleted}
           onDeleteTodo={handleDeleteTodo}
         />
       </div>

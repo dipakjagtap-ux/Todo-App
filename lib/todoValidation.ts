@@ -57,14 +57,19 @@ export async function parseCreateTodoBody(
   request: Request,
   options?: ParseCreateTodoOptions
 ): Promise<
-  { text: string; priority: TodoPriority } | { errorResponse: NextResponse }
+  | { text: string; priority: TodoPriority; completed: boolean }
+  | { errorResponse: NextResponse }
 > {
   const parsed = await parseJsonObject(request);
   if ("errorResponse" in parsed) {
     return parsed;
   }
 
-  const { text: rawText, priority: rawPriority } = parsed.data;
+  const {
+    text: rawText,
+    priority: rawPriority,
+    completed: rawCompleted,
+  } = parsed.data;
 
   if (typeof rawText !== "string" || rawText.trim().length === 0) {
     return {
@@ -95,23 +100,55 @@ export async function parseCreateTodoBody(
     };
   }
 
+  if (rawCompleted !== undefined && typeof rawCompleted !== "boolean") {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "Completed must be a boolean." },
+        { status: 400 }
+      ),
+    };
+  }
+
   return {
     text: trimmed,
     priority:
       rawPriority !== undefined ? rawPriority : DEFAULT_TODO_PRIORITY,
+    completed: rawCompleted ?? false,
   };
 }
 
-export async function parsePriorityBody(
+export async function parseUpdateTodoBody(
   request: Request
-): Promise<{ priority: TodoPriority } | { errorResponse: NextResponse }> {
+): Promise<
+  | { completed?: boolean; priority?: TodoPriority }
+  | { errorResponse: NextResponse }
+> {
   const parsed = await parseJsonObject(request);
   if ("errorResponse" in parsed) {
     return parsed;
   }
 
-  const { priority } = parsed.data;
-  if (!isValidTodoPriority(priority)) {
+  const { completed, priority } = parsed.data;
+
+  if (completed === undefined && priority === undefined) {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "At least one of completed or priority is required." },
+        { status: 400 }
+      ),
+    };
+  }
+
+  if (completed !== undefined && typeof completed !== "boolean") {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "Completed must be a boolean." },
+        { status: 400 }
+      ),
+    };
+  }
+
+  if (priority !== undefined && !isValidTodoPriority(priority)) {
     return {
       errorResponse: NextResponse.json(
         { error: "Priority must be Low, Medium, or High." },
@@ -120,5 +157,8 @@ export async function parsePriorityBody(
     };
   }
 
-  return { priority };
+  return {
+    ...(completed !== undefined ? { completed } : {}),
+    ...(priority !== undefined ? { priority } : {}),
+  };
 }
