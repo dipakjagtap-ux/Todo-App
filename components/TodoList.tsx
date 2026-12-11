@@ -1,13 +1,37 @@
 "use client";
 
 import { useState } from "react";
-import { TODO_PRIORITIES } from "@/lib/constants";
 import type { Todo, TodoPriority } from "@/types/todo";
+
+export type PriorityFilter = "All" | TodoPriority;
+
+export function filterAndSortTodos(
+  todos: Todo[],
+  searchQuery = "",
+  priorityFilter: PriorityFilter = "All",
+  hideCompleted = false
+): Todo[] {
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  return [...todos]
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .filter((todo) => {
+      const matchesPriority =
+        priorityFilter === "All" || todo.priority === priorityFilter;
+      const matchesSearch = normalizedQuery
+        ? todo.text.toLowerCase().includes(normalizedQuery)
+        : true;
+      const matchesCompletion = !hideCompleted || !todo.completed;
+      return matchesPriority && matchesSearch && matchesCompletion;
+    });
+}
 
 interface TodoListProps {
   todos: Todo[];
   searchQuery?: string;
-  onUpdatePriority: (id: string, priority: TodoPriority) => Promise<void>;
+  priorityFilter?: PriorityFilter;
+  hideCompleted?: boolean;
+  onToggleCompleted: (id: string, completed: boolean) => Promise<void>;
   onDeleteTodo: (id: string) => Promise<void>;
 }
 
@@ -37,38 +61,39 @@ const PRIORITY_STYLES: Record<
 
 interface TodoItemRowProps {
   todo: Todo;
-  onUpdatePriority: (id: string, priority: TodoPriority) => Promise<void>;
+  onToggleCompleted: (id: string, completed: boolean) => Promise<void>;
   onDeleteTodo: (id: string) => Promise<void>;
 }
 
 function TodoItemRow({
   todo,
-  onUpdatePriority,
+  onToggleCompleted,
   onDeleteTodo,
 }: TodoItemRowProps) {
-  const [isUpdatingPriority, setIsUpdatingPriority] = useState(false);
+  const [isToggling, setIsToggling] = useState(false);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const styles = PRIORITY_STYLES[todo.priority];
 
-  const handlePriorityChange = async (
-    event: React.ChangeEvent<HTMLSelectElement>
+  const handleToggleCompleted = async (
+    event: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const nextPriority = event.target.value as TodoPriority;
-    if (isUpdatingPriority || isDeleting || nextPriority === todo.priority) {
+    const nextCompleted = event.target.checked;
+    if (isToggling || isDeleting) {
       return;
     }
 
-    setIsUpdatingPriority(true);
+    setIsToggling(true);
     try {
-      await onUpdatePriority(todo.id, nextPriority);
+      await onToggleCompleted(todo.id, nextCompleted);
     } catch {
       // Error banner and state rollback are handled by TodoApp
     } finally {
-      setIsUpdatingPriority(false);
+      setIsToggling(false);
     }
   };
 
-  const handleDelete = async () => {
+  const handleConfirmDelete = async () => {
     if (isDeleting) {
       return;
     }
@@ -78,6 +103,7 @@ function TodoItemRow({
       await onDeleteTodo(todo.id);
     } catch {
       setIsDeleting(false);
+      setIsConfirmingDelete(false);
     }
   };
 
@@ -87,13 +113,28 @@ function TodoItemRow({
       className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition-colors ${styles.row}`}
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
+        <input
+          type="checkbox"
+          checked={todo.completed}
+          onChange={handleToggleCompleted}
+          disabled={isToggling || isDeleting}
+          aria-label={`Mark "${todo.text}" as ${
+            todo.completed ? "incomplete" : "completed"
+          }`}
+          data-testid={`todo-checkbox-${todo.id}`}
+          className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 text-indigo-600 focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800"
+        />
         <span
           aria-hidden="true"
           className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${styles.dot}`}
         />
         <span
           className={`min-w-0 flex-1 break-words leading-relaxed ${
-            todo.priority === "High" ? "font-medium" : ""
+            todo.completed
+              ? "line-through text-slate-400 dark:text-slate-500"
+              : todo.priority === "High"
+                ? "font-medium"
+                : ""
           }`}
         >
           {todo.text}
@@ -107,30 +148,41 @@ function TodoItemRow({
         >
           {todo.priority}
         </span>
-        <select
-          value={todo.priority}
-          onChange={handlePriorityChange}
-          disabled={isUpdatingPriority || isDeleting}
-          aria-label={`Priority for "${todo.text}"`}
-          data-testid="priority-select"
-          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-        >
-          {TODO_PRIORITIES.map((priority) => (
-            <option key={priority} value={priority}>
-              {priority}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          onClick={handleDelete}
-          disabled={isDeleting}
-          aria-label={`Delete "${todo.text}"`}
-          data-testid="delete-todo-button"
-          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/50"
-        >
-          {isDeleting ? "Deleting..." : "Delete"}
-        </button>
+        {isConfirmingDelete ? (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleConfirmDelete}
+              disabled={isDeleting}
+              aria-label={`Confirm delete "${todo.text}"`}
+              data-testid={`confirm-delete-${todo.id}`}
+              className="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-rose-500 dark:hover:bg-rose-400"
+            >
+              {isDeleting ? "Deleting..." : "Confirm?"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsConfirmingDelete(false)}
+              disabled={isDeleting}
+              aria-label={`Cancel delete "${todo.text}"`}
+              data-testid={`cancel-delete-${todo.id}`}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setIsConfirmingDelete(true)}
+            disabled={isToggling || isDeleting}
+            aria-label={`Delete "${todo.text}"`}
+            data-testid={`delete-todo-${todo.id}`}
+            className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/50"
+          >
+            Delete
+          </button>
+        )}
       </div>
     </li>
   );
@@ -139,15 +191,17 @@ function TodoItemRow({
 export function TodoList({
   todos,
   searchQuery = "",
-  onUpdatePriority,
+  priorityFilter = "All",
+  hideCompleted = false,
+  onToggleCompleted,
   onDeleteTodo,
 }: TodoListProps) {
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const sortedTodos = [...todos]
-    .sort((a, b) => a.createdAt - b.createdAt)
-    .filter((todo) =>
-      normalizedQuery ? todo.text.toLowerCase().includes(normalizedQuery) : true
-    );
+  const sortedTodos = filterAndSortTodos(
+    todos,
+    searchQuery,
+    priorityFilter,
+    hideCompleted
+  );
 
   return (
     <ul
@@ -174,7 +228,7 @@ export function TodoList({
           <TodoItemRow
             key={todo.id}
             todo={todo}
-            onUpdatePriority={onUpdatePriority}
+            onToggleCompleted={onToggleCompleted}
             onDeleteTodo={onDeleteTodo}
           />
         ))
