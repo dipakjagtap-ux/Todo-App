@@ -27,11 +27,13 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
   const [todos, setTodos] = useState<Todo[]>(initialTodos);
   const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("All");
-  const [hideCompleted, setHideCompleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isClearingCompleted, setIsClearingCompleted] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Todo | null>(null);
   const [undoingTodoId, setUndoingTodoId] = useState<string | null>(null);
+
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const pendingDeleteRef = useRef<Todo | null>(null);
   const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -248,6 +250,27 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     }
   };
 
+  const handleClearCompleted = async () => {
+    if (isClearingCompleted || !todos.some((todo) => todo.completed)) {
+      return;
+    }
+
+    setIsClearingCompleted(true);
+    try {
+      await requestTodoMutation<{ ok: boolean; deletedCount: number }>(
+        "/api/todos/completed",
+        "DELETE",
+        undefined,
+        "Failed to clear completed tasks."
+      );
+      setTodos((prev) => prev.filter((todo) => !todo.completed));
+    } catch {
+      // Error banner is handled by requestTodoMutation
+    } finally {
+      setIsClearingCompleted(false);
+    }
+  };
+
   const handleLogout = async () => {
     if (isLoggingOut) {
       return;
@@ -274,13 +297,10 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
   const filteredTodos = filterAndSortTodos(
     todos,
     searchQuery,
-    priorityFilter,
-    hideCompleted
+    priorityFilter
   );
   const hasActiveFilter =
-    searchQuery.trim().length > 0 ||
-    priorityFilter !== "All" ||
-    hideCompleted;
+    searchQuery.trim().length > 0 || priorityFilter !== "All";
   const taskLabel = todos.length === 1 ? "task" : "tasks";
 
   return (
@@ -329,11 +349,12 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
         ) : null}
 
         <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="relative min-w-0 flex-1">
             <label htmlFor="todo-search-input" className="sr-only">
               Search tasks
             </label>
             <input
+              ref={searchInputRef}
               id="todo-search-input"
               type="text"
               value={searchQuery}
@@ -346,17 +367,20 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
               placeholder="Search tasks..."
               aria-label="Search tasks"
               data-testid="todo-search-input"
-              className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:bg-slate-800"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-3.5 pr-9 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:bg-slate-800"
             />
             {searchQuery ? (
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
+                onClick={() => {
+                  setSearchQuery("");
+                  searchInputRef.current?.focus();
+                }}
                 aria-label="Clear search"
                 data-testid="clear-search-button"
-                className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                className="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-sm leading-none text-slate-400 transition hover:bg-slate-200/80 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
               >
-                Clear
+                ×
               </button>
             ) : null}
           </div>
@@ -385,19 +409,6 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={() => setHideCompleted((prev) => !prev)}
-              aria-pressed={hideCompleted}
-              data-testid="hide-completed-toggle"
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-indigo-500/30 ${
-                hideCompleted
-                  ? "bg-indigo-600 text-white shadow-sm dark:bg-indigo-500"
-                  : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-              }`}
-            >
-              Hide completed
-            </button>
           </div>
         </div>
 
@@ -405,9 +416,10 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
           todos={todos}
           searchQuery={searchQuery}
           priorityFilter={priorityFilter}
-          hideCompleted={hideCompleted}
+          isClearingCompleted={isClearingCompleted}
           onToggleCompleted={handleToggleCompleted}
           onDeleteTodo={handleDeleteTodo}
+          onClearCompleted={handleClearCompleted}
         />
       </div>
 
