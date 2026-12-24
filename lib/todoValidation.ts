@@ -120,7 +120,7 @@ export async function parseCreateTodoBody(
 export async function parseUpdateTodoBody(
   request: Request
 ): Promise<
-  | { completed?: boolean; priority?: TodoPriority }
+  | { completed?: boolean; priority?: TodoPriority; deleted?: boolean }
   | { errorResponse: NextResponse }
 > {
   const parsed = await parseJsonObject(request);
@@ -128,12 +128,16 @@ export async function parseUpdateTodoBody(
     return parsed;
   }
 
-  const { completed, priority } = parsed.data;
+  const { completed, priority, deleted } = parsed.data;
 
-  if (completed === undefined && priority === undefined) {
+  if (
+    completed === undefined &&
+    priority === undefined &&
+    deleted === undefined
+  ) {
     return {
       errorResponse: NextResponse.json(
-        { error: "At least one of completed or priority is required." },
+        { error: "At least one of completed, priority, or deleted is required." },
         { status: 400 }
       ),
     };
@@ -157,8 +161,18 @@ export async function parseUpdateTodoBody(
     };
   }
 
+  if (deleted !== undefined && typeof deleted !== "boolean") {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "Deleted must be a boolean." },
+        { status: 400 }
+      ),
+    };
+  }
+
   return {
     ...(completed !== undefined ? { completed } : {}),
     ...(priority !== undefined ? { priority } : {}),
+    ...(deleted !== undefined ? { deleted } : {}),
   };
 }

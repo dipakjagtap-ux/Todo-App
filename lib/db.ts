@@ -50,12 +50,15 @@ async function ensureTodosTable(): Promise<void> {
           priority TEXT NOT NULL DEFAULT 'Medium'
             CONSTRAINT todos_priority_check CHECK (priority IN ('Low', 'Medium', 'High')),
           completed BOOLEAN NOT NULL DEFAULT FALSE,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          deleted_at TIMESTAMPTZ DEFAULT NULL
         );
         ALTER TABLE todos
           ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'Medium';
         ALTER TABLE todos
           ADD COLUMN IF NOT EXISTS completed BOOLEAN NOT NULL DEFAULT FALSE;
+        ALTER TABLE todos
+          ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ DEFAULT NULL;
         ALTER TABLE todos DROP COLUMN IF EXISTS due_date;
         ALTER TABLE todos DROP COLUMN IF EXISTS pinned;
         DO $$
@@ -99,7 +102,7 @@ function mapTodoRow(row: TodoRow): Todo {
 export async function listTodos(): Promise<Todo[]> {
   await ensureTodosTable();
   const result = await getPool().query<TodoRow>(
-    `SELECT ${TODO_RETURNING_COLUMNS} FROM todos ORDER BY created_at ASC, id ASC`
+    `SELECT ${TODO_RETURNING_COLUMNS} FROM todos WHERE deleted_at IS NULL ORDER BY created_at ASC, id ASC`
   );
   return result.rows.map(mapTodoRow);
 }
@@ -132,7 +135,7 @@ export async function createTodo(
 
 export async function updateTodo(
   id: string,
-  updates: { completed?: boolean; priority?: TodoPriority }
+  updates: { completed?: boolean; priority?: TodoPriority; deleted?: boolean }
 ): Promise<Todo | null> {
   await ensureTodosTable();
 
@@ -149,13 +152,24 @@ export async function updateTodo(
     assignments.push(`priority = $${values.length}`);
   }
 
+  if (updates.deleted !== undefined) {
+    assignments.push(
+      updates.deleted ? "deleted_at = NOW()" : "deleted_at = NULL"
+    );
+  }
+
   if (assignments.length === 0) {
     return null;
   }
 
   values.push(id);
+  const whereClause =
+    updates.deleted !== undefined
+      ? `id = $${values.length}`
+      : `id = $${values.length} AND deleted_at IS NULL`;
+
   const result = await getPool().query<TodoRow>(
-    `UPDATE todos SET ${assignments.join(", ")} WHERE id = $${values.length} RETURNING ${TODO_RETURNING_COLUMNS}`,
+    `UPDATE todos SET ${assignments.join(", ")} WHERE ${whereClause} RETURNING ${TODO_RETURNING_COLUMNS}`,
     values
   );
 

@@ -32,7 +32,7 @@ interface TodoListProps {
   priorityFilter?: PriorityFilter;
   hideCompleted?: boolean;
   onToggleCompleted: (id: string, completed: boolean) => Promise<void>;
-  onDeleteTodo: (id: string) => Promise<void>;
+  onDeleteTodo: (id: string) => Promise<void> | void;
 }
 
 const PRIORITY_STYLES: Record<
@@ -62,7 +62,7 @@ const PRIORITY_STYLES: Record<
 interface TodoItemRowProps {
   todo: Todo;
   onToggleCompleted: (id: string, completed: boolean) => Promise<void>;
-  onDeleteTodo: (id: string) => Promise<void>;
+  onDeleteTodo: (id: string) => Promise<void> | void;
 }
 
 function TodoItemRow({
@@ -71,15 +71,13 @@ function TodoItemRow({
   onDeleteTodo,
 }: TodoItemRowProps) {
   const [isToggling, setIsToggling] = useState(false);
-  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
   const styles = PRIORITY_STYLES[todo.priority];
 
   const handleToggleCompleted = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
     const nextCompleted = event.target.checked;
-    if (isToggling || isDeleting) {
+    if (isToggling) {
       return;
     }
 
@@ -93,20 +91,6 @@ function TodoItemRow({
     }
   };
 
-  const handleConfirmDelete = async () => {
-    if (isDeleting) {
-      return;
-    }
-
-    setIsDeleting(true);
-    try {
-      await onDeleteTodo(todo.id);
-    } catch {
-      setIsDeleting(false);
-      setIsConfirmingDelete(false);
-    }
-  };
-
   return (
     <li
       data-testid="todo-item"
@@ -117,7 +101,7 @@ function TodoItemRow({
           type="checkbox"
           checked={todo.completed}
           onChange={handleToggleCompleted}
-          disabled={isToggling || isDeleting}
+          disabled={isToggling}
           aria-label={`Mark "${todo.text}" as ${
             todo.completed ? "incomplete" : "completed"
           }`}
@@ -148,41 +132,16 @@ function TodoItemRow({
         >
           {todo.priority}
         </span>
-        {isConfirmingDelete ? (
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleConfirmDelete}
-              disabled={isDeleting}
-              aria-label={`Confirm delete "${todo.text}"`}
-              data-testid={`confirm-delete-${todo.id}`}
-              className="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-rose-500 dark:hover:bg-rose-400"
-            >
-              {isDeleting ? "Deleting..." : "Confirm?"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsConfirmingDelete(false)}
-              disabled={isDeleting}
-              aria-label={`Cancel delete "${todo.text}"`}
-              data-testid={`cancel-delete-${todo.id}`}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-            >
-              Cancel
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setIsConfirmingDelete(true)}
-            disabled={isToggling || isDeleting}
-            aria-label={`Delete "${todo.text}"`}
-            data-testid={`delete-todo-${todo.id}`}
-            className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/50"
-          >
-            Delete
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => onDeleteTodo(todo.id)}
+          disabled={isToggling}
+          aria-label={`Delete "${todo.text}"`}
+          data-testid={`delete-todo-${todo.id}`}
+          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/50"
+        >
+          Delete
+        </button>
       </div>
     </li>
   );

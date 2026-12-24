@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TodoInput } from "@/components/TodoInput";
 import {
@@ -8,7 +8,8 @@ import {
   TodoList,
   type PriorityFilter,
 } from "@/components/TodoList";
-import { TODO_PRIORITIES } from "@/lib/constants";
+import { UndoToast } from "@/components/UndoToast";
+import { TODO_PRIORITIES, UNDO_TOAST_DURATION_MS } from "@/lib/constants";
 import { readErrorMessage } from "@/lib/http";
 import type { Todo } from "@/types/todo";
 
@@ -29,12 +30,41 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
   const [hideCompleted, setHideCompleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Todo | null>(null);
+  const [undoingTodoId, setUndoingTodoId] = useState<string | null>(null);
+
+  const pendingDeleteRef = useRef<Todo | null>(null);
+  const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const taskMutationsRef = useRef<Map<string, Promise<unknown>>>(new Map());
+
+  const clearDeleteTimer = () => {
+    if (deleteTimerRef.current !== null) {
+      clearTimeout(deleteTimerRef.current);
+      deleteTimerRef.current = null;
+    }
+  };
+
+  const enqueueTaskMutation = <T,>(
+    id: string,
+    operation: () => Promise<T>
+  ): Promise<T> => {
+    const previous = taskMutationsRef.current.get(id) ?? Promise.resolve();
+    const next = previous.catch(() => undefined).then(operation);
+    taskMutationsRef.current.set(id, next);
+    next.finally(() => {
+      if (taskMutationsRef.current.get(id) === next) {
+        taskMutationsRef.current.delete(id);
+      }
+    });
+    return next;
+  };
 
   const requestTodoMutation = async <T,>(
     url: string,
     method: "POST" | "PATCH" | "DELETE",
     body: Record<string, unknown> | undefined,
-    fallbackError: string
+    fallbackError: string,
+    options?: { keepalive?: boolean }
   ): Promise<T> => {
     setError(null);
 
@@ -42,6 +72,7 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
       method,
       headers: body ? { "Content-Type": "application/json" } : undefined,
       body: body ? JSON.stringify(body) : undefined,
+      keepalive: options?.keepalive,
     });
 
     if (response.status === 401) {
@@ -58,6 +89,41 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
 
     return (await response.json()) as T;
   };
+
+  const permanentlyDeleteTodo = (id: string) =>
+    enqueueTaskMutation(id, () =>
+      requestTodoMutation<{ ok: boolean }>(
+        `/api/todos/${id}`,
+        "DELETE",
+        undefined,
+        "Failed to permanently delete task.",
+        { keepalive: true }
+      )
+    ).catch(() => {
+      // Error state is already handled by requestTodoMutation
+    });
+
+  useEffect(() => {
+    const handlePageHide = () => {
+      const pending = pendingDeleteRef.current;
+      if (!pending) {
+        return;
+      }
+
+      clearDeleteTimer();
+      pendingDeleteRef.current = null;
+      void fetch(`/api/todos/${pending.id}`, {
+        method: "DELETE",
+        keepalive: true,
+      });
+    };
+
+    window.addEventListener("pagehide", handlePageHide);
+    return () => {
+      window.removeEventListener("pagehide", handlePageHide);
+      clearDeleteTimer();
+    };
+  }, []);
 
   const handleAddTodo = async (text: string) => {
     const createdTodo = await requestTodoMutation<Todo>(
@@ -97,14 +163,89 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     }
   };
 
-  const handleDeleteTodo = async (id: string) => {
-    await requestTodoMutation<{ ok: boolean }>(
-      `/api/todos/${id}`,
-      "DELETE",
-      undefined,
-      "Failed to delete task."
-    );
+  const handleDeleteTodo = (id: string) => {
+    const targetTodo = todos.find((todo) => todo.id === id);
+    if (!targetTodo) {
+      return;
+    }
+
+    clearDeleteTimer();
+    const supersededTodo = pendingDeleteRef.current;
+    if (supersededTodo && supersededTodo.id !== targetTodo.id) {
+      void permanentlyDeleteTodo(supersededTodo.id);
+    }
+
     setTodos((prev) => prev.filter((todo) => todo.id !== id));
+    pendingDeleteRef.current = targetTodo;
+    setPendingDelete(targetTodo);
+
+    deleteTimerRef.current = setTimeout(() => {
+      deleteTimerRef.current = null;
+      const expiredTodo = pendingDeleteRef.current;
+      pendingDeleteRef.current = null;
+      setPendingDelete(null);
+      if (expiredTodo) {
+        void permanentlyDeleteTodo(expiredTodo.id);
+      }
+    }, UNDO_TOAST_DURATION_MS);
+
+    void enqueueTaskMutation(id, () =>
+      requestTodoMutation<Todo>(
+        `/api/todos/${id}`,
+        "PATCH",
+        { deleted: true },
+        "Failed to delete task.",
+        { keepalive: true }
+      )
+    ).catch(() => {
+      if (pendingDeleteRef.current?.id === id) {
+        clearDeleteTimer();
+        pendingDeleteRef.current = null;
+        setPendingDelete(null);
+      }
+      setTodos((prev) =>
+        prev.some((todo) => todo.id === targetTodo.id)
+          ? prev
+          : [...prev, targetTodo]
+      );
+    });
+  };
+
+  const handleUndoDelete = async () => {
+    const todoToRestore = pendingDeleteRef.current;
+    if (!todoToRestore || undoingTodoId === todoToRestore.id) {
+      return;
+    }
+
+    clearDeleteTimer();
+    pendingDeleteRef.current = null;
+    setUndoingTodoId(todoToRestore.id);
+
+    try {
+      const restoredTodo = await enqueueTaskMutation(todoToRestore.id, () =>
+        requestTodoMutation<Todo>(
+          `/api/todos/${todoToRestore.id}`,
+          "PATCH",
+          { deleted: false },
+          "Failed to restore task.",
+          { keepalive: true }
+        )
+      );
+      setTodos((prev) =>
+        prev.some((todo) => todo.id === restoredTodo.id)
+          ? prev
+          : [...prev, restoredTodo]
+      );
+    } catch {
+      // Error banner is set by requestTodoMutation
+    } finally {
+      setPendingDelete((current) =>
+        current?.id === todoToRestore.id ? null : current
+      );
+      setUndoingTodoId((current) =>
+        current === todoToRestore.id ? null : current
+      );
+    }
   };
 
   const handleLogout = async () => {
@@ -114,6 +255,14 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
 
     setIsLoggingOut(true);
     try {
+      const pending = pendingDeleteRef.current;
+      if (pending) {
+        clearDeleteTimer();
+        pendingDeleteRef.current = null;
+        setPendingDelete(null);
+        await permanentlyDeleteTodo(pending.id);
+      }
+
       await fetch("/api/auth/logout", { method: "POST" });
       router.push("/login");
       router.refresh();
@@ -166,7 +315,7 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
         </div>
       </header>
 
-      <div className="flex-1 space-y-6 px-6 py-6 sm:px-10 sm:py-8">
+      <div className="flex-1 space-y-6 px-6 py-6 pb-24 sm:px-10 sm:py-8 sm:pb-24">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <TodoInput onAddTodo={handleAddTodo} />
         </div>
@@ -261,6 +410,14 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
           onDeleteTodo={handleDeleteTodo}
         />
       </div>
+
+      {pendingDelete ? (
+        <UndoToast
+          todoId={pendingDelete.id}
+          isUndoing={undoingTodoId === pendingDelete.id}
+          onUndo={handleUndoDelete}
+        />
+      ) : null}
     </section>
   );
 }
