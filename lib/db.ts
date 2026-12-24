@@ -188,3 +188,11 @@ export async function deleteTodo(id: string): Promise<boolean> {
   );
   return result.rows.length > 0;
 }
+
+export async function clearCompletedTodos(): Promise<number> {
+  await ensureTodosTable();
+  const result = await getPool().query(
+    "DELETE FROM todos WHERE completed = TRUE AND deleted_at IS NULL RETURNING id"
+  );
+  return result.rows.length;
+}
