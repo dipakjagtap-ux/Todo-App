@@ -1,0 +1,158 @@
+{
+  "id": "ui-deleted-task-stays-gone-after-refresh",
+  "name": "Deleted task stays gone after the undo toast expires and the page is refreshed",
+  "type": "ui",
+  "flow": "Todos",
+  "tags": [
+    "ui",
+    "todos",
+    "undo",
+    "refresh"
+  ],
+  "restoreFrom": "auth-default",
+  "steps": [
+    {
+      "given": {
+        "op": "util.script",
+        "saveAs": "taskTitle",
+        "with": {
+          "input": {},
+          "script": [
+            "return 'Undo gone ' + Date.now();"
+          ]
+        }
+      }
+    },
+    {
+      "given": {
+        "op": "api.request",
+        "saveAs": "loginRes",
+        "with": {
+          "method": "POST",
+          "url": "/api/auth/login",
+          "json": {
+            "username": "${secret:TODO_APP_USERNAME}",
+            "password": "${secret:TODO_APP_PASSWORD}"
+          }
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 200
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "api.request",
+        "saveAs": "createRes",
+        "with": {
+          "method": "POST",
+          "url": "/api/todos",
+          "headers": {
+            "Cookie": "${res:loginRes.headers.set-cookie}"
+          },
+          "json": {
+            "text": "${res:taskTitle}",
+            "priority": "High",
+            "completed": false
+          }
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 201
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.equals",
+        "with": {
+          "actual": "${res:createRes.bodyJson.priority}",
+          "expected": "High"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "ui.goto",
+        "with": {
+          "url": "/"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectVisible",
+        "with": {
+          "selector": "role=list[name=\"Task list\"i]"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.expectVisible",
+        "with": {
+          "selector": "[data-testid=\"todo-item\"]:has-text(\"${res:taskTitle}\"):has([data-priority=\"High\"]):has(input[type=\"checkbox\"]:not(:checked))"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "ui.click",
+        "with": {
+          "selector": "[data-testid=\"todo-item\"]:has-text(\"${res:taskTitle}\") [data-testid^=\"delete-todo-\"]"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectVisible",
+        "with": {
+          "selector": "[data-testid=\"undo-toast\"]:has([data-testid=\"undo-delete-button\"]):has-text(\"Task deleted\")"
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "ui.expectHidden",
+        "with": {
+          "selector": "[data-testid=\"undo-toast\"]",
+          "timeoutMs": 10000
+        }
+      }
+    },
+    {
+      "when": {
+        "op": "ui.goto",
+        "with": {
+          "url": "/"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectVisible",
+        "with": {
+          "selector": "role=list[name=\"Task list\"i]"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.expectHidden",
+        "with": {
+          "selector": "[data-testid=\"todo-item\"]:has-text(\"${res:taskTitle}\")"
+        }
+      }
+    }
+  ],
+  "priority": "medium"
+}

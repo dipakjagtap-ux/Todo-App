@@ -1,0 +1,40 @@
+{
+  "id": "api-task-list-needs-sign-in",
+  "name": "Task list needs sign-in",
+  "type": "api",
+  "flow": "Todos",
+  "tags": [
+    "api",
+    "todos"
+  ],
+  "steps": [
+    {
+      "given": {
+        "op": "api.request",
+        "with": {
+          "method": "GET",
+          "url": "/api/todos"
+        },
+        "saveAs": "list"
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 401
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "assert.contains",
+        "with": {
+          "actual": "${res:list.bodyText}",
+          "expected": "Unauthorized"
+        }
+      }
+    }
+  ],
+  "priority": "high"
+}

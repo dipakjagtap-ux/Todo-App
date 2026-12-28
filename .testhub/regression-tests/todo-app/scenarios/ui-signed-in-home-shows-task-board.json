@@ -1,0 +1,38 @@
+{
+  "id": "ui-signed-in-home-shows-task-board",
+  "name": "Signed-in user sees the task board",
+  "type": "ui",
+  "flow": "Home",
+  "tags": [
+    "ui",
+    "home"
+  ],
+  "restoreFrom": "auth-default",
+  "steps": [
+    {
+      "given": {
+        "op": "ui.goto",
+        "with": {
+          "url": "/"
+        }
+      }
+    },
+    {
+      "then": {
+        "op": "ui.expectVisible",
+        "with": {
+          "selector": "role=textbox[name=\"New task\"i]"
+        }
+      }
+    },
+    {
+      "and": {
+        "op": "ui.expectVisible",
+        "with": {
+          "selector": "role=list[name=\"Task list\"i]"
+        }
+      }
+    }
+  ],
+  "priority": "high"
+}
