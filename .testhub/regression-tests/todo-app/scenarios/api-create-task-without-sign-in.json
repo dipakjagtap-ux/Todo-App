@@ -1,0 +1,35 @@
+{
+  "id": "api-create-task-without-sign-in",
+  "name": "Create a task without sign-in is refused",
+  "type": "api",
+  "flow": "Todos",
+  "tags": [
+    "api",
+    "todos"
+  ],
+  "steps": [
+    {
+      "given": {
+        "op": "api.request",
+        "with": {
+          "method": "POST",
+          "url": "/api/todos",
+          "json": {
+            "text": "Signed out task ${random:firstName}",
+            "priority": "Low"
+          }
+        },
+        "saveAs": "create"
+      }
+    },
+    {
+      "then": {
+        "op": "assert.httpStatus",
+        "with": {
+          "is": 401
+        }
+      }
+    }
+  ],
+  "priority": "high"
+}
