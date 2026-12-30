@@ -11,7 +11,7 @@ import {
 import { UndoToast } from "@/components/UndoToast";
 import { TODO_PRIORITIES, UNDO_TOAST_DURATION_MS } from "@/lib/constants";
 import { readErrorMessage } from "@/lib/http";
-import type { Todo } from "@/types/todo";
+import type { Todo, TodoPriority } from "@/types/todo";
 
 const PRIORITY_FILTERS: readonly PriorityFilter[] = [
   "All",
@@ -127,11 +127,11 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     };
   }, []);
 
-  const handleAddTodo = async (text: string) => {
+  const handleAddTodo = async (text: string, priority: TodoPriority) => {
     const createdTodo = await requestTodoMutation<Todo>(
       "/api/todos",
       "POST",
-      { text },
+      { text, priority },
       "Failed to save task."
     );
     setTodos((prev) => [...prev, createdTodo]);
