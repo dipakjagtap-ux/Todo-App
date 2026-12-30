@@ -8,8 +8,7 @@ export type PriorityFilter = "All" | TodoPriority;
 export function filterAndSortTodos(
   todos: Todo[],
   searchQuery = "",
-  priorityFilter: PriorityFilter = "All",
-  hideCompleted = false
+  priorityFilter: PriorityFilter = "All"
 ): Todo[] {
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -21,8 +20,7 @@ export function filterAndSortTodos(
       const matchesSearch = normalizedQuery
         ? todo.text.toLowerCase().includes(normalizedQuery)
         : true;
-      const matchesCompletion = !hideCompleted || !todo.completed;
-      return matchesPriority && matchesSearch && matchesCompletion;
+      return matchesPriority && matchesSearch;
     });
 }
 
@@ -30,9 +28,10 @@ interface TodoListProps {
   todos: Todo[];
   searchQuery?: string;
   priorityFilter?: PriorityFilter;
-  hideCompleted?: boolean;
+  isClearingCompleted?: boolean;
   onToggleCompleted: (id: string, completed: boolean) => Promise<void>;
   onDeleteTodo: (id: string) => Promise<void> | void;
+  onClearCompleted: () => Promise<void> | void;
 }
 
 const PRIORITY_STYLES: Record<
@@ -151,47 +150,68 @@ export function TodoList({
   todos,
   searchQuery = "",
   priorityFilter = "All",
-  hideCompleted = false,
+  isClearingCompleted = false,
   onToggleCompleted,
   onDeleteTodo,
+  onClearCompleted,
 }: TodoListProps) {
-  const sortedTodos = filterAndSortTodos(
-    todos,
-    searchQuery,
-    priorityFilter,
-    hideCompleted
-  );
+  const sortedTodos = filterAndSortTodos(todos, searchQuery, priorityFilter);
+  const completedCount = todos.filter((todo) => todo.completed).length;
+  const taskLabel = todos.length === 1 ? "task" : "tasks";
 
   return (
-    <ul
-      data-testid="todo-list"
-      aria-label="Task list"
-      className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/50 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-800/30"
-    >
-      {todos.length === 0 ? (
-        <li
-          data-testid="todo-empty-state"
-          className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
+    <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div
+        data-testid="todo-summary-bar"
+        className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-white px-4 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900"
+      >
+        <span
+          data-testid="todo-summary-count"
+          className="font-medium text-slate-600 dark:text-slate-300"
         >
-          No tasks yet. Add one above to get started.
-        </li>
-      ) : sortedTodos.length === 0 ? (
-        <li
-          data-testid="todo-empty-search"
-          className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
+          {todos.length} {taskLabel} · {completedCount} completed
+        </span>
+        <button
+          type="button"
+          onClick={onClearCompleted}
+          disabled={completedCount === 0 || isClearingCompleted}
+          data-testid="clear-completed-button"
+          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
         >
-          No matching tasks found.
-        </li>
-      ) : (
-        sortedTodos.map((todo) => (
-          <TodoItemRow
-            key={todo.id}
-            todo={todo}
-            onToggleCompleted={onToggleCompleted}
-            onDeleteTodo={onDeleteTodo}
-          />
-        ))
-      )}
-    </ul>
+          {isClearingCompleted ? "Clearing..." : "Clear completed"}
+        </button>
+      </div>
+
+      <ul
+        data-testid="todo-list"
+        aria-label="Task list"
+        className="divide-y divide-slate-100 bg-slate-50/50 dark:divide-slate-800 dark:bg-slate-800/30"
+      >
+        {todos.length === 0 ? (
+          <li
+            data-testid="todo-empty-state"
+            className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
+          >
+            No tasks yet. Add one above to get started.
+          </li>
+        ) : sortedTodos.length === 0 ? (
+          <li
+            data-testid="todo-empty-search"
+            className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
+          >
+            No matching tasks found.
+          </li>
+        ) : (
+          sortedTodos.map((todo) => (
+            <TodoItemRow
+              key={todo.id}
+              todo={todo}
+              onToggleCompleted={onToggleCompleted}
+              onDeleteTodo={onDeleteTodo}
+            />
+          ))
+        )}
+      </ul>
+    </div>
   );
 }
