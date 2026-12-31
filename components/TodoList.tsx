@@ -30,8 +30,9 @@ interface TodoListProps {
   priorityFilter?: PriorityFilter;
   isClearingCompleted?: boolean;
   onToggleCompleted: (id: string, completed: boolean) => Promise<void>;
-  onDeleteTodo: (id: string) => Promise<void> | void;
+  onDeleteTodo: (id: string) => Promise<void>;
   onClearCompleted: () => Promise<void> | void;
+  onResetFilters: () => void;
 }
 
 const PRIORITY_STYLES: Record<
@@ -61,7 +62,7 @@ const PRIORITY_STYLES: Record<
 interface TodoItemRowProps {
   todo: Todo;
   onToggleCompleted: (id: string, completed: boolean) => Promise<void>;
-  onDeleteTodo: (id: string) => Promise<void> | void;
+  onDeleteTodo: (id: string) => Promise<void>;
 }
 
 function TodoItemRow({
@@ -70,13 +71,14 @@ function TodoItemRow({
   onDeleteTodo,
 }: TodoItemRowProps) {
   const [isToggling, setIsToggling] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const styles = PRIORITY_STYLES[todo.priority];
 
   const handleToggleCompleted = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
     const nextCompleted = event.target.checked;
-    if (isToggling) {
+    if (isToggling || isDeleting) {
       return;
     }
 
@@ -90,6 +92,19 @@ function TodoItemRow({
     }
   };
 
+  const handleDelete = async () => {
+    if (isDeleting || isToggling) {
+      return;
+    }
+
+    setIsDeleting(true);
+    try {
+      await onDeleteTodo(todo.id);
+    } catch {
+      setIsDeleting(false);
+    }
+  };
+
   return (
     <li
       data-testid="todo-item"
@@ -100,7 +115,7 @@ function TodoItemRow({
           type="checkbox"
           checked={todo.completed}
           onChange={handleToggleCompleted}
-          disabled={isToggling}
+          disabled={isToggling || isDeleting}
           aria-label={`Mark "${todo.text}" as ${
             todo.completed ? "incomplete" : "completed"
           }`}
@@ -133,13 +148,13 @@ function TodoItemRow({
         </span>
         <button
           type="button"
-          onClick={() => onDeleteTodo(todo.id)}
-          disabled={isToggling}
+          onClick={() => void handleDelete()}
+          disabled={isToggling || isDeleting}
           aria-label={`Delete "${todo.text}"`}
           data-testid={`delete-todo-${todo.id}`}
           className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/50"
         >
-          Delete
+          {isDeleting ? "Deleting..." : "Delete"}
         </button>
       </div>
     </li>
@@ -154,10 +169,12 @@ export function TodoList({
   onToggleCompleted,
   onDeleteTodo,
   onClearCompleted,
+  onResetFilters,
 }: TodoListProps) {
   const sortedTodos = filterAndSortTodos(todos, searchQuery, priorityFilter);
   const completedCount = todos.filter((todo) => todo.completed).length;
   const taskLabel = todos.length === 1 ? "task" : "tasks";
+  const trimmedSearch = searchQuery.trim();
 
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -197,9 +214,21 @@ export function TodoList({
         ) : sortedTodos.length === 0 ? (
           <li
             data-testid="todo-empty-search"
-            className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
+            className="flex flex-col items-center gap-2 px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
           >
-            No matching tasks found.
+            <span>
+              {trimmedSearch
+                ? `No tasks match "${trimmedSearch}".`
+                : "No matching tasks found."}
+            </span>
+            <button
+              type="button"
+              onClick={onResetFilters}
+              data-testid="reset-filters-button"
+              className="text-xs font-medium text-indigo-600 underline-offset-2 transition hover:underline focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:text-indigo-400"
+            >
+              Reset filters
+            </button>
           </li>
         ) : (
           sortedTodos.map((todo) => (

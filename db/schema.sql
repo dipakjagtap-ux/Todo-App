@@ -4,6 +4,5 @@ CREATE TABLE IF NOT EXISTS todos (
   priority TEXT NOT NULL DEFAULT 'Medium'
     CONSTRAINT todos_priority_check CHECK (priority IN ('Low', 'Medium', 'High')),
   completed BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  deleted_at TIMESTAMPTZ DEFAULT NULL
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
