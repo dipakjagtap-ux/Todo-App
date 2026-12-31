@@ -165,6 +165,18 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     }
   };
 
+  const handleUpdateTodoText = async (id: string, text: string) => {
+    const updatedTodo = await requestTodoMutation<Todo>(
+      `/api/todos/${id}`,
+      "PATCH",
+      { text },
+      "Failed to update task."
+    );
+    setTodos((prev) =>
+      prev.map((todo) => (todo.id === updatedTodo.id ? updatedTodo : todo))
+    );
+  };
+
   const handleDeleteTodo = (id: string) => {
     const targetTodo = todos.find((todo) => todo.id === id);
     if (!targetTodo) {
@@ -418,6 +430,7 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
           priorityFilter={priorityFilter}
           isClearingCompleted={isClearingCompleted}
           onToggleCompleted={handleToggleCompleted}
+          onUpdateTodoText={handleUpdateTodoText}
           onDeleteTodo={handleDeleteTodo}
           onClearCompleted={handleClearCompleted}
         />

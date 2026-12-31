@@ -135,12 +135,22 @@ export async function createTodo(
 
 export async function updateTodo(
   id: string,
-  updates: { completed?: boolean; priority?: TodoPriority; deleted?: boolean }
+  updates: {
+    text?: string;
+    completed?: boolean;
+    priority?: TodoPriority;
+    deleted?: boolean;
+  }
 ): Promise<Todo | null> {
   await ensureTodosTable();
 
   const assignments: string[] = [];
   const values: Array<boolean | TodoPriority | string> = [];
+
+  if (updates.text !== undefined) {
+    values.push(normalizeAndValidateTodoText(updates.text));
+    assignments.push(`text = $${values.length}`);
+  }
 
   if (updates.completed !== undefined) {
     values.push(updates.completed);

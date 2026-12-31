@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MAX_TASK_LENGTH, TASK_LENGTH_ERROR } from "@/lib/constants";
 import type { Todo, TodoPriority } from "@/types/todo";
 
 export type PriorityFilter = "All" | TodoPriority;
@@ -30,6 +31,7 @@ interface TodoListProps {
   priorityFilter?: PriorityFilter;
   isClearingCompleted?: boolean;
   onToggleCompleted: (id: string, completed: boolean) => Promise<void>;
+  onUpdateTodoText: (id: string, text: string) => Promise<void>;
   onDeleteTodo: (id: string) => Promise<void> | void;
   onClearCompleted: () => Promise<void> | void;
 }
@@ -61,22 +63,28 @@ const PRIORITY_STYLES: Record<
 interface TodoItemRowProps {
   todo: Todo;
   onToggleCompleted: (id: string, completed: boolean) => Promise<void>;
+  onUpdateTodoText: (id: string, text: string) => Promise<void>;
   onDeleteTodo: (id: string) => Promise<void> | void;
 }
 
 function TodoItemRow({
   todo,
   onToggleCompleted,
+  onUpdateTodoText,
   onDeleteTodo,
 }: TodoItemRowProps) {
   const [isToggling, setIsToggling] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [draftText, setDraftText] = useState(todo.text);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const styles = PRIORITY_STYLES[todo.priority];
 
   const handleToggleCompleted = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
     const nextCompleted = event.target.checked;
-    if (isToggling) {
+    if (isToggling || isSaving) {
       return;
     }
 
@@ -90,6 +98,55 @@ function TodoItemRow({
     }
   };
 
+  const handleStartEdit = () => {
+    setDraftText(todo.text);
+    setEditError(null);
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    if (isSaving) {
+      return;
+    }
+    setDraftText(todo.text);
+    setEditError(null);
+    setIsEditing(false);
+  };
+
+  const handleSaveEdit = async () => {
+    if (isSaving) {
+      return;
+    }
+
+    const trimmed = draftText.trim();
+    if (!trimmed) {
+      setEditError("Task text cannot be empty.");
+      return;
+    }
+    if (trimmed.length > MAX_TASK_LENGTH) {
+      setEditError(TASK_LENGTH_ERROR);
+      return;
+    }
+    if (trimmed === todo.text) {
+      setEditError(null);
+      setIsEditing(false);
+      return;
+    }
+
+    setIsSaving(true);
+    setEditError(null);
+    try {
+      await onUpdateTodoText(todo.id, trimmed);
+      setIsEditing(false);
+    } catch (error) {
+      setEditError(
+        error instanceof Error ? error.message : "Failed to update task."
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   return (
     <li
       data-testid="todo-item"
@@ -100,7 +157,7 @@ function TodoItemRow({
           type="checkbox"
           checked={todo.completed}
           onChange={handleToggleCompleted}
-          disabled={isToggling}
+          disabled={isToggling || isSaving}
           aria-label={`Mark "${todo.text}" as ${
             todo.completed ? "incomplete" : "completed"
           }`}
@@ -111,17 +168,56 @@ function TodoItemRow({
           aria-hidden="true"
           className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${styles.dot}`}
         />
-        <span
-          className={`min-w-0 flex-1 break-words leading-relaxed ${
-            todo.completed
-              ? "line-through text-slate-400 dark:text-slate-500"
-              : todo.priority === "High"
-                ? "font-medium"
-                : ""
-          }`}
-        >
-          {todo.text}
-        </span>
+        {isEditing ? (
+          <div className="min-w-0 flex-1">
+            <input
+              type="text"
+              value={draftText}
+              onChange={(event) => {
+                setDraftText(event.target.value);
+                if (editError) {
+                  setEditError(null);
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void handleSaveEdit();
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  handleCancelEdit();
+                }
+              }}
+              autoFocus
+              disabled={isSaving}
+              aria-label={`Edit task "${todo.text}"`}
+              aria-invalid={Boolean(editError)}
+              data-testid={`edit-todo-input-${todo.id}`}
+              className="w-full rounded-lg border border-indigo-400 bg-white px-2.5 py-1 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:opacity-60 dark:border-indigo-500 dark:bg-slate-800 dark:text-slate-100"
+            />
+            {editError ? (
+              <p
+                role="alert"
+                data-testid={`edit-todo-error-${todo.id}`}
+                className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400"
+              >
+                {editError}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <span
+            className={`min-w-0 flex-1 break-words leading-relaxed ${
+              todo.completed
+                ? "line-through text-slate-400 dark:text-slate-500"
+                : todo.priority === "High"
+                  ? "font-medium"
+                  : ""
+            }`}
+          >
+            {todo.text}
+          </span>
+        )}
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
@@ -131,16 +227,53 @@ function TodoItemRow({
         >
           {todo.priority}
         </span>
-        <button
-          type="button"
-          onClick={() => onDeleteTodo(todo.id)}
-          disabled={isToggling}
-          aria-label={`Delete "${todo.text}"`}
-          data-testid={`delete-todo-${todo.id}`}
-          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/50"
-        >
-          Delete
-        </button>
+        {isEditing ? (
+          <>
+            <button
+              type="button"
+              onClick={() => void handleSaveEdit()}
+              disabled={isSaving}
+              aria-label={`Save "${todo.text}"`}
+              data-testid={`save-todo-${todo.id}`}
+              className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+            >
+              {isSaving ? "Saving..." : "Save"}
+            </button>
+            <button
+              type="button"
+              onClick={handleCancelEdit}
+              disabled={isSaving}
+              aria-label={`Cancel editing "${todo.text}"`}
+              data-testid={`cancel-todo-${todo.id}`}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            >
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={handleStartEdit}
+              disabled={isToggling}
+              aria-label={`Edit "${todo.text}"`}
+              data-testid={`edit-todo-${todo.id}`}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => onDeleteTodo(todo.id)}
+              disabled={isToggling}
+              aria-label={`Delete "${todo.text}"`}
+              data-testid={`delete-todo-${todo.id}`}
+              className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/50"
+            >
+              Delete
+            </button>
+          </>
+        )}
       </div>
     </li>
   );
@@ -152,6 +285,7 @@ export function TodoList({
   priorityFilter = "All",
   isClearingCompleted = false,
   onToggleCompleted,
+  onUpdateTodoText,
   onDeleteTodo,
   onClearCompleted,
 }: TodoListProps) {
@@ -207,6 +341,7 @@ export function TodoList({
               key={todo.id}
               todo={todo}
               onToggleCompleted={onToggleCompleted}
+              onUpdateTodoText={onUpdateTodoText}
               onDeleteTodo={onDeleteTodo}
             />
           ))
