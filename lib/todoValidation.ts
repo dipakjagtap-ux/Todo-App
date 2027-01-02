@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   DEFAULT_TODO_PRIORITY,
+  MAX_TASK_LENGTH,
   TASK_LENGTH_ERROR,
   TODO_PRIORITIES,
 } from "@/lib/constants";
@@ -53,6 +54,32 @@ interface ParseCreateTodoOptions {
   maxLength?: number;
 }
 
+function validateTodoText(
+  rawText: unknown,
+  maxLength?: number
+): { text: string } | { errorResponse: NextResponse } {
+  if (typeof rawText !== "string" || rawText.trim().length === 0) {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "Task text must be a non-empty string." },
+        { status: 400 }
+      ),
+    };
+  }
+
+  const trimmed = rawText.trim();
+  if (maxLength !== undefined && trimmed.length > maxLength) {
+    return {
+      errorResponse: NextResponse.json(
+        { error: TASK_LENGTH_ERROR },
+        { status: 400 }
+      ),
+    };
+  }
+
+  return { text: trimmed };
+}
+
 export async function parseCreateTodoBody(
   request: Request,
   options?: ParseCreateTodoOptions
@@ -71,25 +98,11 @@ export async function parseCreateTodoBody(
     completed: rawCompleted,
   } = parsed.data;
 
-  if (typeof rawText !== "string" || rawText.trim().length === 0) {
-    return {
-      errorResponse: NextResponse.json(
-        { error: "Task text must be a non-empty string." },
-        { status: 400 }
-      ),
-    };
+  const validatedText = validateTodoText(rawText, options?.maxLength);
+  if ("errorResponse" in validatedText) {
+    return validatedText;
   }
-
-  const trimmed = rawText.trim();
-
-  if (options?.maxLength !== undefined && trimmed.length > options.maxLength) {
-    return {
-      errorResponse: NextResponse.json(
-        { error: TASK_LENGTH_ERROR },
-        { status: 400 }
-      ),
-    };
-  }
+  const trimmed = validatedText.text;
 
   if (rawPriority !== undefined && !isValidTodoPriority(rawPriority)) {
     return {
@@ -120,7 +133,7 @@ export async function parseCreateTodoBody(
 export async function parseUpdateTodoBody(
   request: Request
 ): Promise<
-  | { completed?: boolean; priority?: TodoPriority; deleted?: boolean }
+  | { text?: string; completed?: boolean; priority?: TodoPriority; deleted?: boolean }
   | { errorResponse: NextResponse }
 > {
   const parsed = await parseJsonObject(request);
@@ -128,19 +141,32 @@ export async function parseUpdateTodoBody(
     return parsed;
   }
 
-  const { completed, priority, deleted } = parsed.data;
+  const { text: rawText, completed, priority, deleted } = parsed.data;
 
   if (
+    rawText === undefined &&
     completed === undefined &&
     priority === undefined &&
     deleted === undefined
   ) {
     return {
       errorResponse: NextResponse.json(
-        { error: "At least one of completed, priority, or deleted is required." },
+        {
+          error:
+            "At least one of text, completed, priority, or deleted is required.",
+        },
         { status: 400 }
       ),
     };
+  }
+
+  let validatedText: string | undefined;
+  if (rawText !== undefined) {
+    const textResult = validateTodoText(rawText, MAX_TASK_LENGTH);
+    if ("errorResponse" in textResult) {
+      return textResult;
+    }
+    validatedText = textResult.text;
   }
 
   if (completed !== undefined && typeof completed !== "boolean") {
@@ -171,6 +197,7 @@ export async function parseUpdateTodoBody(
   }
 
   return {
+    ...(validatedText !== undefined ? { text: validatedText } : {}),
     ...(completed !== undefined ? { completed } : {}),
     ...(priority !== undefined ? { priority } : {}),
     ...(deleted !== undefined ? { deleted } : {}),
