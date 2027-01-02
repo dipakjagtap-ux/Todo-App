@@ -1,21 +1,14 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import {
-  DEFAULT_TODO_PRIORITY,
-  MAX_TASK_LENGTH,
-  TASK_LENGTH_ERROR,
-  TODO_PRIORITIES,
-} from "@/lib/constants";
-import type { TodoPriority } from "@/types/todo";
+import { MAX_TASK_LENGTH, TASK_LENGTH_ERROR } from "@/lib/constants";
 
 interface TodoInputProps {
-  onAddTodo: (text: string, priority: TodoPriority) => Promise<void> | void;
+  onAddTodo: (text: string) => Promise<void> | void;
 }
 
 export function TodoInput({ onAddTodo }: TodoInputProps) {
   const [value, setValue] = useState("");
-  const [priority, setPriority] = useState<TodoPriority>(DEFAULT_TODO_PRIORITY);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const trimmed = value.trim();
@@ -30,9 +23,8 @@ export function TodoInput({ onAddTodo }: TodoInputProps) {
 
     setIsSubmitting(true);
     try {
-      await onAddTodo(trimmed, priority);
+      await onAddTodo(trimmed);
       setValue("");
-      setPriority(DEFAULT_TODO_PRIORITY);
     } catch {
       // Keep the input field intact if saving fails
     } finally {
@@ -62,24 +54,6 @@ export function TodoInput({ onAddTodo }: TodoInputProps) {
               : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-500/30 dark:border-slate-700 dark:focus:border-indigo-400"
           }`}
         />
-        <label htmlFor="todo-priority-select" className="sr-only">
-          Task priority
-        </label>
-        <select
-          id="todo-priority-select"
-          value={priority}
-          onChange={(event) => setPriority(event.target.value as TodoPriority)}
-          disabled={isSubmitting}
-          aria-label="Task priority"
-          data-testid="todo-priority-select"
-          className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200 dark:focus:border-indigo-400 dark:focus:bg-slate-800"
-        >
-          {TODO_PRIORITIES.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
         <button
           type="submit"
           disabled={isSubmitting}

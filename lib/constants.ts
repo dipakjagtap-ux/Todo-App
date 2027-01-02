@@ -9,7 +9,7 @@ export const TODO_PRIORITIES: readonly TodoPriority[] = [
   "Medium",
   "High",
 ];
-export const DEFAULT_TODO_PRIORITY: TodoPriority = "Medium";
+export const DEFAULT_TODO_PRIORITY: TodoPriority = "Low";
 
 export const INVALID_CREDENTIALS_ERROR =
   "Invalid username or password. Please try again.";

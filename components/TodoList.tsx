@@ -1,7 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { MAX_TASK_LENGTH, TASK_LENGTH_ERROR } from "@/lib/constants";
+import { useEffect, useRef, useState } from "react";
+import {
+  MAX_TASK_LENGTH,
+  TASK_LENGTH_ERROR,
+  TODO_PRIORITIES,
+} from "@/lib/constants";
 import type { Todo, TodoPriority } from "@/types/todo";
 
 export type PriorityFilter = "All" | TodoPriority;
@@ -29,11 +33,10 @@ interface TodoListProps {
   todos: Todo[];
   searchQuery?: string;
   priorityFilter?: PriorityFilter;
-  isClearingCompleted?: boolean;
   onToggleCompleted: (id: string, completed: boolean) => Promise<void>;
   onUpdateTodoText: (id: string, text: string) => Promise<void>;
+  onUpdatePriority: (id: string, priority: TodoPriority) => Promise<void>;
   onDeleteTodo: (id: string) => Promise<void> | void;
-  onClearCompleted: () => Promise<void> | void;
 }
 
 const PRIORITY_STYLES: Record<
@@ -64,6 +67,7 @@ interface TodoItemRowProps {
   todo: Todo;
   onToggleCompleted: (id: string, completed: boolean) => Promise<void>;
   onUpdateTodoText: (id: string, text: string) => Promise<void>;
+  onUpdatePriority: (id: string, priority: TodoPriority) => Promise<void>;
   onDeleteTodo: (id: string) => Promise<void> | void;
 }
 
@@ -71,14 +75,59 @@ function TodoItemRow({
   todo,
   onToggleCompleted,
   onUpdateTodoText,
+  onUpdatePriority,
   onDeleteTodo,
 }: TodoItemRowProps) {
   const [isToggling, setIsToggling] = useState(false);
+  const [isUpdatingPriority, setIsUpdatingPriority] = useState(false);
+  const [isPriorityMenuOpen, setIsPriorityMenuOpen] = useState(false);
+  const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [draftText, setDraftText] = useState(todo.text);
   const [editError, setEditError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  const priorityMenuRef = useRef<HTMLDivElement | null>(null);
+  const actionsMenuRef = useRef<HTMLDivElement | null>(null);
   const styles = PRIORITY_STYLES[todo.priority];
+
+  useEffect(() => {
+    if (!isPriorityMenuOpen && !isActionsMenuOpen) {
+      return;
+    }
+
+    const handleMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        isPriorityMenuOpen &&
+        priorityMenuRef.current &&
+        !priorityMenuRef.current.contains(target)
+      ) {
+        setIsPriorityMenuOpen(false);
+      }
+      if (
+        isActionsMenuOpen &&
+        actionsMenuRef.current &&
+        !actionsMenuRef.current.contains(target)
+      ) {
+        setIsActionsMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsPriorityMenuOpen(false);
+        setIsActionsMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isPriorityMenuOpen, isActionsMenuOpen]);
 
   const handleToggleCompleted = async (
     event: React.ChangeEvent<HTMLInputElement>
@@ -98,7 +147,25 @@ function TodoItemRow({
     }
   };
 
+  const handleSelectPriority = async (nextPriority: TodoPriority) => {
+    setIsPriorityMenuOpen(false);
+    if (nextPriority === todo.priority || isUpdatingPriority) {
+      return;
+    }
+
+    setIsUpdatingPriority(true);
+    try {
+      await onUpdatePriority(todo.id, nextPriority);
+    } catch {
+      // Error banner and state rollback are handled by TodoApp
+    } finally {
+      setIsUpdatingPriority(false);
+    }
+  };
+
   const handleStartEdit = () => {
+    setIsPriorityMenuOpen(false);
+    setIsActionsMenuOpen(false);
     setDraftText(todo.text);
     setEditError(null);
     setIsEditing(true);
@@ -150,7 +217,7 @@ function TodoItemRow({
   return (
     <li
       data-testid="todo-item"
-      className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition-colors ${styles.row}`}
+      className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition-colors last:rounded-b-xl ${styles.row}`}
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <input
@@ -221,12 +288,68 @@ function TodoItemRow({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        <span
-          data-priority={todo.priority}
-          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${styles.badge}`}
-        >
-          {todo.priority}
-        </span>
+        <div ref={priorityMenuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              setIsActionsMenuOpen(false);
+              setIsPriorityMenuOpen((prev) => !prev);
+            }}
+            disabled={isToggling || isSaving || isUpdatingPriority}
+            data-priority={todo.priority}
+            data-testid={`todo-priority-badge-${todo.id}`}
+            aria-haspopup="menu"
+            aria-expanded={isPriorityMenuOpen}
+            aria-label={`Priority ${todo.priority}, change priority for "${todo.text}"`}
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset transition hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 disabled:cursor-not-allowed disabled:opacity-60 ${styles.badge}`}
+          >
+            <span>{todo.priority}</span>
+            <span
+              aria-hidden="true"
+              className="text-[10px] leading-none opacity-70"
+            >
+              ▾
+            </span>
+          </button>
+
+          {isPriorityMenuOpen ? (
+            <div
+              role="menu"
+              aria-label={`Select priority for "${todo.text}"`}
+              data-testid={`priority-menu-${todo.id}`}
+              className="absolute right-0 top-full z-20 mt-1.5 w-28 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg ring-1 ring-slate-900/5 dark:border-slate-700 dark:bg-slate-800"
+            >
+              {TODO_PRIORITIES.map((option) => {
+                const isSelected = todo.priority === option;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={isSelected}
+                    onClick={() => void handleSelectPriority(option)}
+                    data-testid={`priority-option-${todo.id}-${option.toLowerCase()}`}
+                    className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-xs transition hover:bg-slate-100 dark:hover:bg-slate-700/70 ${
+                      isSelected
+                        ? "font-semibold text-indigo-600 dark:text-indigo-400"
+                        : "text-slate-700 dark:text-slate-200"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className={`h-2 w-2 rounded-full ${PRIORITY_STYLES[option].dot}`}
+                      />
+                      {option}
+                    </span>
+                    {isSelected ? <span aria-hidden="true">✓</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+
         {isEditing ? (
           <>
             <button
@@ -251,28 +374,56 @@ function TodoItemRow({
             </button>
           </>
         ) : (
-          <>
+          <div ref={actionsMenuRef} className="relative">
             <button
               type="button"
-              onClick={handleStartEdit}
+              onClick={() => {
+                setIsPriorityMenuOpen(false);
+                setIsActionsMenuOpen((prev) => !prev);
+              }}
               disabled={isToggling}
-              aria-label={`Edit "${todo.text}"`}
-              data-testid={`edit-todo-${todo.id}`}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              aria-haspopup="menu"
+              aria-expanded={isActionsMenuOpen}
+              aria-label={`Actions for "${todo.text}"`}
+              data-testid={`task-menu-button-${todo.id}`}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-sm font-semibold leading-none text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
             >
-              Edit
+              ⋮
             </button>
-            <button
-              type="button"
-              onClick={() => onDeleteTodo(todo.id)}
-              disabled={isToggling}
-              aria-label={`Delete "${todo.text}"`}
-              data-testid={`delete-todo-${todo.id}`}
-              className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-500/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/50"
-            >
-              Delete
-            </button>
-          </>
+
+            {isActionsMenuOpen ? (
+              <div
+                role="menu"
+                aria-label={`Task actions for "${todo.text}"`}
+                data-testid={`task-menu-${todo.id}`}
+                className="absolute right-0 top-full z-20 mt-1.5 w-28 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg ring-1 ring-slate-900/5 dark:border-slate-700 dark:bg-slate-800"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleStartEdit}
+                  aria-label={`Edit "${todo.text}"`}
+                  data-testid={`edit-todo-${todo.id}`}
+                  className="flex w-full items-center px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700/70"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsActionsMenuOpen(false);
+                    void onDeleteTodo(todo.id);
+                  }}
+                  aria-label={`Delete "${todo.text}"`}
+                  data-testid={`delete-todo-${todo.id}`}
+                  className="flex w-full items-center px-3 py-1.5 text-left text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                >
+                  Delete
+                </button>
+              </div>
+            ) : null}
+          </div>
         )}
       </div>
     </li>
@@ -283,21 +434,20 @@ export function TodoList({
   todos,
   searchQuery = "",
   priorityFilter = "All",
-  isClearingCompleted = false,
   onToggleCompleted,
   onUpdateTodoText,
+  onUpdatePriority,
   onDeleteTodo,
-  onClearCompleted,
 }: TodoListProps) {
   const sortedTodos = filterAndSortTodos(todos, searchQuery, priorityFilter);
   const completedCount = todos.filter((todo) => todo.completed).length;
   const taskLabel = todos.length === 1 ? "task" : "tasks";
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div className="rounded-xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div
         data-testid="todo-summary-bar"
-        className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-white px-4 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-slate-200/80 bg-white px-4 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900"
       >
         <span
           data-testid="todo-summary-count"
@@ -305,33 +455,24 @@ export function TodoList({
         >
           {todos.length} {taskLabel} · {completedCount} completed
         </span>
-        <button
-          type="button"
-          onClick={onClearCompleted}
-          disabled={completedCount === 0 || isClearingCompleted}
-          data-testid="clear-completed-button"
-          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
-        >
-          {isClearingCompleted ? "Clearing..." : "Clear completed"}
-        </button>
       </div>
 
       <ul
         data-testid="todo-list"
         aria-label="Task list"
-        className="divide-y divide-slate-100 bg-slate-50/50 dark:divide-slate-800 dark:bg-slate-800/30"
+        className="divide-y divide-slate-100 rounded-b-xl bg-slate-50/50 dark:divide-slate-800 dark:bg-slate-800/30"
       >
         {todos.length === 0 ? (
           <li
             data-testid="todo-empty-state"
-            className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
+            className="rounded-b-xl px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
           >
             No tasks yet. Add one above to get started.
           </li>
         ) : sortedTodos.length === 0 ? (
           <li
             data-testid="todo-empty-search"
-            className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
+            className="rounded-b-xl px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
           >
             No matching tasks found.
           </li>
@@ -342,6 +483,7 @@ export function TodoList({
               todo={todo}
               onToggleCompleted={onToggleCompleted}
               onUpdateTodoText={onUpdateTodoText}
+              onUpdatePriority={onUpdatePriority}
               onDeleteTodo={onDeleteTodo}
             />
           ))

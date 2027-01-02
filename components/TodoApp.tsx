@@ -29,7 +29,6 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("All");
   const [error, setError] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [isClearingCompleted, setIsClearingCompleted] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Todo | null>(null);
   const [undoingTodoId, setUndoingTodoId] = useState<string | null>(null);
 
@@ -127,11 +126,11 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     };
   }, []);
 
-  const handleAddTodo = async (text: string, priority: TodoPriority) => {
+  const handleAddTodo = async (text: string) => {
     const createdTodo = await requestTodoMutation<Todo>(
       "/api/todos",
       "POST",
-      { text, priority },
+      { text },
       "Failed to save task."
     );
     setTodos((prev) => [...prev, createdTodo]);
@@ -175,6 +174,38 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
     setTodos((prev) =>
       prev.map((todo) => (todo.id === updatedTodo.id ? updatedTodo : todo))
     );
+  };
+
+  const handleUpdatePriority = async (id: string, priority: TodoPriority) => {
+    const previousPriority = todos.find((todo) => todo.id === id)?.priority;
+    if (previousPriority === priority) {
+      return;
+    }
+
+    setTodos((prev) =>
+      prev.map((todo) => (todo.id === id ? { ...todo, priority } : todo))
+    );
+
+    try {
+      const updatedTodo = await requestTodoMutation<Todo>(
+        `/api/todos/${id}`,
+        "PATCH",
+        { priority },
+        "Failed to update task priority."
+      );
+      setTodos((prev) =>
+        prev.map((todo) => (todo.id === updatedTodo.id ? updatedTodo : todo))
+      );
+    } catch (err) {
+      if (previousPriority !== undefined) {
+        setTodos((prev) =>
+          prev.map((todo) =>
+            todo.id === id ? { ...todo, priority: previousPriority } : todo
+          )
+        );
+      }
+      throw err;
+    }
   };
 
   const handleDeleteTodo = (id: string) => {
@@ -259,27 +290,6 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
       setUndoingTodoId((current) =>
         current === todoToRestore.id ? null : current
       );
-    }
-  };
-
-  const handleClearCompleted = async () => {
-    if (isClearingCompleted || !todos.some((todo) => todo.completed)) {
-      return;
-    }
-
-    setIsClearingCompleted(true);
-    try {
-      await requestTodoMutation<{ ok: boolean; deletedCount: number }>(
-        "/api/todos/completed",
-        "DELETE",
-        undefined,
-        "Failed to clear completed tasks."
-      );
-      setTodos((prev) => prev.filter((todo) => !todo.completed));
-    } catch {
-      // Error banner is handled by requestTodoMutation
-    } finally {
-      setIsClearingCompleted(false);
     }
   };
 
@@ -428,11 +438,10 @@ export function TodoApp({ initialTodos }: TodoAppProps) {
           todos={todos}
           searchQuery={searchQuery}
           priorityFilter={priorityFilter}
-          isClearingCompleted={isClearingCompleted}
           onToggleCompleted={handleToggleCompleted}
           onUpdateTodoText={handleUpdateTodoText}
+          onUpdatePriority={handleUpdatePriority}
           onDeleteTodo={handleDeleteTodo}
-          onClearCompleted={handleClearCompleted}
         />
       </div>
 

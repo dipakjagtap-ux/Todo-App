@@ -47,14 +47,16 @@ async function ensureTodosTable(): Promise<void> {
         CREATE TABLE IF NOT EXISTS todos (
           id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
           text TEXT NOT NULL CHECK (char_length(btrim(text)) > 0),
-          priority TEXT NOT NULL DEFAULT 'Medium'
+          priority TEXT NOT NULL DEFAULT 'Low'
             CONSTRAINT todos_priority_check CHECK (priority IN ('Low', 'Medium', 'High')),
           completed BOOLEAN NOT NULL DEFAULT FALSE,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           deleted_at TIMESTAMPTZ DEFAULT NULL
         );
         ALTER TABLE todos
-          ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'Medium';
+          ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'Low';
+        ALTER TABLE todos
+          ALTER COLUMN priority SET DEFAULT 'Low';
         ALTER TABLE todos
           ADD COLUMN IF NOT EXISTS completed BOOLEAN NOT NULL DEFAULT FALSE;
         ALTER TABLE todos
@@ -197,12 +199,4 @@ export async function deleteTodo(id: string): Promise<boolean> {
     [id]
   );
   return result.rows.length > 0;
-}
-
-export async function clearCompletedTodos(): Promise<number> {
-  await ensureTodosTable();
-  const result = await getPool().query(
-    "DELETE FROM todos WHERE completed = TRUE AND deleted_at IS NULL RETURNING id"
-  );
-  return result.rows.length;
 }
